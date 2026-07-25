@@ -20,7 +20,7 @@ export default async function LecturePage({ params }: { params: Promise<{ monthS
       {lecture.videoUrl ? <div className="student-video"><iframe src={lecture.videoUrl} title={lecture.title} allowFullScreen /></div> : <div className="student-video-placeholder">سيتم إضافة فيديو المحاضرة قريبًا</div>}
       {lecture.content && <article className="lecture-content">{lecture.content}</article>}
       {lecture.attachmentUrl && <a className="lecture-attachment" href={lecture.attachmentUrl} target="_blank" rel="noreferrer">تحميل مرفقات المحاضرة</a>}
-      <section className="lecture-assignments"><h2>واجبات المحاضرة</h2>{assignments.map(assignment=><article key={assignment.id}><div><b>{assignment.title}</b><p>{assignment.description}</p></div><span>{assignment.durationMinutes ? `${assignment.durationMinutes} دقيقة` : "بدون وقت محدد"} · {assignment.maxAttempts} محاولة</span></article>)}{!assignments.length&&<p>لا توجد واجبات منشورة لهذه المحاضرة حاليًا.</p>}</section>
+      <section className="lecture-assignments"><h2>واجبات المحاضرة</h2>{assignments.map(assignment=><article key={assignment.id}><div><b>{assignment.title}</b><p>{assignment.description}</p></div><span>{assignment.durationMinutes ? `${assignment.durationMinutes} دقيقة` : "بدون وقت محدد"} · {assignment.maxAttempts} محاولة</span><Link href={`/months/${month.slug}/lectures/${lecture.slug}/assignments/${assignment.id}`}>ابدأ الواجب</Link></article>)}{!assignments.length&&<p>لا توجد واجبات منشورة لهذه المحاضرة حاليًا.</p>}</section>
     </section>
   </main>;
 }

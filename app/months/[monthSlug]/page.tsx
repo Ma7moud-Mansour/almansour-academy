@@ -22,7 +22,7 @@ export default async function MonthPage({ params }: { params: Promise<{ monthSlu
       <div><small>{lecture.durationMinutes} دقيقة</small><h3>{lecture.title}</h3><p>{lecture.description}</p></div>
       {lecture.accessible ? <Link href={`/months/${month.slug}/lectures/${lecture.slug}`}>{lecture.preview ? "معاينة مجانية" : "فتح المحاضرة"}</Link> : <span className="lecture-locked">مقفولة · {formatEgp(calculatePrice(lecture).finalPrice)}</span>}
     </article>)}
-      <section className="month-quizzes"><h2>كويزات الشهر</h2>{month.owned ? month.quizzes.map(quiz=><article key={quiz.id}><div><b>{quiz.title}</b><p>{quiz.description}</p></div><span>{quiz.durationMinutes ? `${quiz.durationMinutes} دقيقة` : "بدون وقت محدد"} · {quiz.maxAttempts} محاولة</span></article>) : <p>كويزات الشهر متاحة للمشتركين في الشهر كاملًا.</p>}{month.owned&&!month.quizzes.length&&<p>لا توجد كويزات منشورة حاليًا.</p>}</section>
+      <section className="month-quizzes"><h2>كويزات الشهر</h2>{month.owned ? month.quizzes.map(quiz=><article key={quiz.id}><div><b>{quiz.title}</b><p>{quiz.description}</p></div><span>{quiz.durationMinutes ? `${quiz.durationMinutes} دقيقة` : "بدون وقت محدد"} · {quiz.maxAttempts} محاولة</span><Link href={`/months/${month.slug}/quizzes/${quiz.id}`}>ابدأ الكويز</Link></article>) : <p>كويزات الشهر متاحة للمشتركين في الشهر كاملًا.</p>}{month.owned&&!month.quizzes.length&&<p>لا توجد كويزات منشورة حاليًا.</p>}</section>
     </section>
   </main>;
 }

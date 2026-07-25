@@ -57,3 +57,13 @@ export async function getStudentLecture(student: CurrentStudent, monthSlug: stri
   );
   return { month, lecture, assignments };
 }
+
+export async function canAccessLecture(student: CurrentStudent, lectureId: number) {
+  const catalog = await getStudentCatalog(student);
+  return catalog.some(month => month.lectures.some(lecture => lecture.id === lectureId && lecture.accessible));
+}
+
+export async function canAccessMonth(student: CurrentStudent, monthId: number) {
+  const catalog = await getStudentCatalog(student);
+  return catalog.some(month => month.id === monthId && month.owned);
+}

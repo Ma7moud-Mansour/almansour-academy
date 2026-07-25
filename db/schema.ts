@@ -225,6 +225,35 @@ export const lectureAssignmentOptions = pgTable("lecture_assignment_options", {
   sortOrder: integer("sort_order").notNull().default(0),
 }, (table) => [index("lecture_assignment_options_question_idx").on(table.questionId)]);
 
+export const lectureAssignmentAttempts = pgTable("lecture_assignment_attempts", {
+  id: serial("id").primaryKey(),
+  assignmentId: integer("assignment_id").notNull().references(() => lectureAssignments.id, { onDelete: "cascade" }),
+  studentId: integer("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  attemptNumber: integer("attempt_number").notNull(),
+  status: attemptStatusEnum("status").notNull().default("in_progress"),
+  score: real("score"),
+  maxScore: real("max_score").notNull().default(0),
+  percentage: real("percentage"),
+  passed: boolean("passed"),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }),
+  gradedAt: timestamp("graded_at", { withTimezone: true }),
+}, (table) => [
+  uniqueIndex("lecture_assignment_attempts_unique").on(table.assignmentId, table.studentId, table.attemptNumber),
+  index("lecture_assignment_attempts_student_idx").on(table.studentId),
+]);
+
+export const lectureAssignmentAnswers = pgTable("lecture_assignment_answers", {
+  id: serial("id").primaryKey(),
+  attemptId: integer("attempt_id").notNull().references(() => lectureAssignmentAttempts.id, { onDelete: "cascade" }),
+  questionId: integer("question_id").notNull().references(() => lectureAssignmentQuestions.id, { onDelete: "cascade" }),
+  selectedOptionIds: jsonb("selected_option_ids").$type<number[]>().notNull().default(sql`'[]'::jsonb`),
+  textAnswer: text("text_answer"),
+  correct: boolean("correct"),
+  awardedPoints: real("awarded_points"),
+  answeredAt: timestamp("answered_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex("lecture_assignment_answers_unique").on(table.attemptId, table.questionId)]);
+
 export const monthQuizzes = pgTable("month_quizzes", {
   id: serial("id").primaryKey(),
   monthId: integer("month_id").notNull().references(() => contentMonths.id, { onDelete: "cascade" }),
@@ -270,6 +299,35 @@ export const monthQuizOptions = pgTable("month_quiz_options", {
   correct: boolean("correct").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
 }, (table) => [index("month_quiz_options_question_idx").on(table.questionId)]);
+
+export const monthQuizAttempts = pgTable("month_quiz_attempts", {
+  id: serial("id").primaryKey(),
+  quizId: integer("quiz_id").notNull().references(() => monthQuizzes.id, { onDelete: "cascade" }),
+  studentId: integer("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  attemptNumber: integer("attempt_number").notNull(),
+  status: attemptStatusEnum("status").notNull().default("in_progress"),
+  score: real("score"),
+  maxScore: real("max_score").notNull().default(0),
+  percentage: real("percentage"),
+  passed: boolean("passed"),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }),
+  gradedAt: timestamp("graded_at", { withTimezone: true }),
+}, (table) => [
+  uniqueIndex("month_quiz_attempts_unique").on(table.quizId, table.studentId, table.attemptNumber),
+  index("month_quiz_attempts_student_idx").on(table.studentId),
+]);
+
+export const monthQuizAnswers = pgTable("month_quiz_answers", {
+  id: serial("id").primaryKey(),
+  attemptId: integer("attempt_id").notNull().references(() => monthQuizAttempts.id, { onDelete: "cascade" }),
+  questionId: integer("question_id").notNull().references(() => monthQuizQuestions.id, { onDelete: "cascade" }),
+  selectedOptionIds: jsonb("selected_option_ids").$type<number[]>().notNull().default(sql`'[]'::jsonb`),
+  textAnswer: text("text_answer"),
+  correct: boolean("correct"),
+  awardedPoints: real("awarded_points"),
+  answeredAt: timestamp("answered_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex("month_quiz_answers_unique").on(table.attemptId, table.questionId)]);
 
 export const studentMonthAccess = pgTable("student_month_access", {
   id: serial("id").primaryKey(),

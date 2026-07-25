@@ -43,6 +43,13 @@
       "when": 1785020582635,
       "tag": "0005_burly_photon",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1785021508813,
+      "tag": "0006_adorable_rhino",
+      "breakpoints": true
     }
   ]
 }
