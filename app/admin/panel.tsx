@@ -22,6 +22,7 @@ const definitions: Record<Resource, { title: string; fields: { key: string; labe
 };
 
 const empty: Content = { courses: [], faqs: [], testimonials: [] };
+const editableResources: Resource[] = ["testimonials", "faqs"];
 
 export default function AdminPanel() {
   const [content, setContent] = useState<Content>(empty);
@@ -60,7 +61,7 @@ export default function AdminPanel() {
 
   return <>
     {message && <div className="admin-message">{message}</div>}
-    {(Object.keys(definitions) as Resource[]).map((resource) => <section className="admin-section" id={resource} key={resource}>
+    {editableResources.map((resource) => <section className="admin-section" id={resource} key={resource}>
       <div className="admin-section-head"><div><small>{content[resource].length} عنصر</small><h2>{definitions[resource].title}</h2></div><button onClick={() => setEditing({ resource })}>+ إضافة جديد</button></div>
       <div className="admin-list">{content[resource].map((item) => <article key={item.id}>
         <div className={item.published ? "status live" : "status"}>{item.published ? "منشور" : "مسودة"}</div>

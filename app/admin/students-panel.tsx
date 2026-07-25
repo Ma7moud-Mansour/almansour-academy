@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import StudentAccessModal from "./student-access-modal";
 
 type Student = {
   id: number; fullName: string; email: string; phone: string; academicYear: "first" | "second";
@@ -10,6 +11,7 @@ type Student = {
 export default function StudentsPanel() {
   const [students, setStudents] = useState<Student[]>([]);
   const [editing, setEditing] = useState<Student | null>(null);
+  const [managingAccess, setManagingAccess] = useState<Student | null>(null);
   const [message, setMessage] = useState("");
   const load = useCallback(async () => {
     const response = await fetch("/api/admin/students", { cache: "no-store" });
@@ -43,7 +45,7 @@ export default function StudentsPanel() {
     <div className="admin-list">{students.map((student) => <article key={student.id}>
       <div className={student.active ? "status live" : "status"}>{student.active ? "نشط" : "موقوف"}</div>
       <div className="admin-item-copy"><b>{student.fullName}</b><p>{student.email} · {student.phone} · {student.academicYear === "first" ? "أولى ثانوي" : "تانية ثانوي"} · {student.governorate}</p></div>
-      <div className="admin-actions"><button onClick={() => setEditing(student)}>تعديل</button><button className="danger" onClick={() => remove(student.id)}>حذف</button></div>
+      <div className="admin-actions"><button onClick={() => setManagingAccess(student)}>الصلاحيات</button><button onClick={() => setEditing(student)}>تعديل</button><button className="danger" onClick={() => remove(student.id)}>حذف</button></div>
     </article>)}</div>
     {editing && <div className="admin-modal"><form onSubmit={save}>
       <div className="modal-head"><h2>تعديل بيانات الطالب</h2><button type="button" onClick={() => setEditing(null)}>×</button></div>
@@ -56,5 +58,6 @@ export default function StudentsPanel() {
       <label className="publish-check"><input type="checkbox" name="active" defaultChecked={editing.active} /> الحساب نشط</label>
       <button className="save-button" type="submit">حفظ التغييرات</button>
     </form></div>}
+    {managingAccess && <StudentAccessModal student={managingAccess} onClose={() => setManagingAccess(null)} />}
   </section>;
 }

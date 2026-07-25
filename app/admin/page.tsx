@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import { getAdmin } from "../admin-auth";
 import AdminPanel from "./panel";
 import StudentsPanel from "./students-panel";
+import MonthsPanel from "./months-panel";
+import AssignmentsPanel from "./assignments-panel";
+import QuizzesPanel from "./quizzes-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -14,12 +17,15 @@ export default async function AdminPage() {
     <main className="admin-page" dir="rtl">
       <aside className="admin-sidebar">
         <Link href="/" className="admin-logo"><span>م</span><div><b>المنصور</b><small>لوحة الإدارة</small></div></Link>
-        <nav><a href="#students">الطلاب</a><a href="#courses">الكورسات</a><a href="#testimonials">آراء الطلاب</a><a href="#faqs">الأسئلة الشائعة</a></nav>
+        <nav><a href="#students">الطلاب</a><a href="#months">الشهور والمحاضرات</a><a href="#assignments">الواجبات</a><a href="#quizzes">الكويزات</a><a href="#testimonials">آراء الطلاب</a><a href="#faqs">الأسئلة الشائعة</a></nav>
         <div className="admin-user"><b>{admin.fullName}</b><small>{admin.email} · {admin.role}</small><form action="/api/admin/signout" method="post"><button type="submit">تسجيل الخروج</button></form></div>
       </aside>
       <section className="admin-content">
         <header><div><span>إدارة المنصة</span><h1>كل المحتوى من مكان واحد</h1></div><Link href="/">مشاهدة الموقع ←</Link></header>
         <StudentsPanel />
+        <MonthsPanel />
+        <AssignmentsPanel />
+        <QuizzesPanel />
         <AdminPanel />
       </section>
     </main>

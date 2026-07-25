@@ -1,6 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import {
-  boolean, index, integer, jsonb, pgEnum, pgTable, real, serial, text,
+  boolean, check, index, integer, jsonb, pgEnum, pgTable, real, serial, text,
   timestamp, uniqueIndex, varchar,
 } from "drizzle-orm/pg-core";
 
@@ -14,6 +14,9 @@ export const questionTypeEnum = pgEnum("question_type", ["single_choice", "multi
 export const attemptStatusEnum = pgEnum("attempt_status", ["in_progress", "submitted", "graded", "expired"]);
 export const assignmentStatusEnum = pgEnum("assignment_status", ["draft", "published", "closed"]);
 export const submissionStatusEnum = pgEnum("submission_status", ["draft", "submitted", "graded", "returned"]);
+export const discountTypeEnum = pgEnum("discount_type", ["percentage", "fixed"]);
+export const accessSourceEnum = pgEnum("access_source", ["admin", "purchase"]);
+export const accessStatusEnum = pgEnum("access_status", ["active", "revoked"]);
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -116,6 +119,191 @@ export const courseCategories = pgTable("course_categories", {
   sortOrder: integer("sort_order").notNull().default(0),
   ...timestamps,
 }, (table) => [uniqueIndex("course_categories_slug_unique").on(table.slug)]);
+
+export const contentMonths = pgTable("content_months", {
+  id: serial("id").primaryKey(),
+  academicYear: academicYearEnum("academic_year").notNull(),
+  monthNumber: integer("month_number").notNull(),
+  title: varchar("title", { length: 200 }).notNull(),
+  slug: varchar("slug", { length: 220 }).notNull(),
+  description: text("description").notNull(),
+  thumbnailUrl: text("thumbnail_url"),
+  pricePiasters: integer("price_piasters").notNull().default(0),
+  discountType: discountTypeEnum("discount_type"),
+  discountValue: integer("discount_value").notNull().default(0),
+  discountStartsAt: timestamp("discount_starts_at", { withTimezone: true }),
+  discountEndsAt: timestamp("discount_ends_at", { withTimezone: true }),
+  sortOrder: integer("sort_order").notNull().default(0),
+  published: boolean("published").notNull().default(false),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  ...timestamps,
+}, (table) => [
+  uniqueIndex("content_months_slug_unique").on(table.slug),
+  uniqueIndex("content_months_year_number_unique").on(table.academicYear, table.monthNumber),
+  index("content_months_year_idx").on(table.academicYear),
+  index("content_months_published_idx").on(table.published),
+  check("content_months_number_positive", sql`${table.monthNumber} > 0`),
+  check("content_months_price_nonnegative", sql`${table.pricePiasters} >= 0`),
+  check("content_months_discount_nonnegative", sql`${table.discountValue} >= 0`),
+  check("content_months_percentage_valid", sql`${table.discountType} IS DISTINCT FROM 'percentage' OR ${table.discountValue} <= 100`),
+  check("content_months_discount_dates_valid", sql`${table.discountStartsAt} IS NULL OR ${table.discountEndsAt} IS NULL OR ${table.discountStartsAt} < ${table.discountEndsAt}`),
+]);
+
+export const lectures = pgTable("lectures", {
+  id: serial("id").primaryKey(),
+  monthId: integer("month_id").notNull().references(() => contentMonths.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 220 }).notNull(),
+  slug: varchar("slug", { length: 240 }).notNull(),
+  description: text("description").notNull(),
+  content: text("content"),
+  videoUrl: text("video_url"),
+  attachmentUrl: text("attachment_url"),
+  durationMinutes: integer("duration_minutes").notNull().default(0),
+  pricePiasters: integer("price_piasters").notNull().default(0),
+  discountType: discountTypeEnum("discount_type"),
+  discountValue: integer("discount_value").notNull().default(0),
+  discountStartsAt: timestamp("discount_starts_at", { withTimezone: true }),
+  discountEndsAt: timestamp("discount_ends_at", { withTimezone: true }),
+  individualPurchaseEnabled: boolean("individual_purchase_enabled").notNull().default(true),
+  preview: boolean("preview").notNull().default(false),
+  sortOrder: integer("sort_order").notNull().default(0),
+  published: boolean("published").notNull().default(false),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  ...timestamps,
+}, (table) => [
+  uniqueIndex("lectures_month_slug_unique").on(table.monthId, table.slug),
+  index("lectures_month_idx").on(table.monthId),
+  index("lectures_published_idx").on(table.published),
+  check("lectures_duration_nonnegative", sql`${table.durationMinutes} >= 0`),
+  check("lectures_price_nonnegative", sql`${table.pricePiasters} >= 0`),
+  check("lectures_discount_nonnegative", sql`${table.discountValue} >= 0`),
+  check("lectures_percentage_valid", sql`${table.discountType} IS DISTINCT FROM 'percentage' OR ${table.discountValue} <= 100`),
+  check("lectures_discount_dates_valid", sql`${table.discountStartsAt} IS NULL OR ${table.discountEndsAt} IS NULL OR ${table.discountStartsAt} < ${table.discountEndsAt}`),
+]);
+
+export const lectureAssignments = pgTable("lecture_assignments", {
+  id: serial("id").primaryKey(),
+  lectureId: integer("lecture_id").notNull().references(() => lectures.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 220 }).notNull(),
+  description: text("description").notNull(),
+  instructions: text("instructions"),
+  durationMinutes: integer("duration_minutes"),
+  maxAttempts: integer("max_attempts").notNull().default(1),
+  passingScore: real("passing_score").notNull().default(50),
+  availableFrom: timestamp("available_from", { withTimezone: true }),
+  availableUntil: timestamp("available_until", { withTimezone: true }),
+  status: assignmentStatusEnum("status").notNull().default("draft"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  ...timestamps,
+}, (table) => [
+  index("lecture_assignments_lecture_idx").on(table.lectureId),
+  check("lecture_assignments_duration_check", sql`${table.durationMinutes} IS NULL OR ${table.durationMinutes} > 0`),
+  check("lecture_assignments_attempts_check", sql`${table.maxAttempts} > 0`),
+  check("lecture_assignments_passing_score_check", sql`${table.passingScore} >= 0 AND ${table.passingScore} <= 100`),
+  check("lecture_assignments_dates_check", sql`${table.availableUntil} IS NULL OR ${table.availableFrom} IS NULL OR ${table.availableUntil} > ${table.availableFrom}`),
+]);
+
+export const lectureAssignmentQuestions = pgTable("lecture_assignment_questions", {
+  id: serial("id").primaryKey(),
+  assignmentId: integer("assignment_id").notNull().references(() => lectureAssignments.id, { onDelete: "cascade" }),
+  type: questionTypeEnum("type").notNull().default("single_choice"),
+  question: text("question").notNull(),
+  explanation: text("explanation"),
+  points: real("points").notNull().default(1),
+  sortOrder: integer("sort_order").notNull().default(0),
+  ...timestamps,
+}, (table) => [
+  index("lecture_assignment_questions_assignment_idx").on(table.assignmentId),
+  check("lecture_assignment_questions_points_check", sql`${table.points} > 0`),
+]);
+
+export const lectureAssignmentOptions = pgTable("lecture_assignment_options", {
+  id: serial("id").primaryKey(),
+  questionId: integer("question_id").notNull().references(() => lectureAssignmentQuestions.id, { onDelete: "cascade" }),
+  optionText: text("option_text").notNull(),
+  correct: boolean("correct").notNull().default(false),
+  sortOrder: integer("sort_order").notNull().default(0),
+}, (table) => [index("lecture_assignment_options_question_idx").on(table.questionId)]);
+
+export const monthQuizzes = pgTable("month_quizzes", {
+  id: serial("id").primaryKey(),
+  monthId: integer("month_id").notNull().references(() => contentMonths.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 220 }).notNull(),
+  description: text("description").notNull(),
+  instructions: text("instructions"),
+  durationMinutes: integer("duration_minutes"),
+  maxAttempts: integer("max_attempts").notNull().default(1),
+  passingScore: real("passing_score").notNull().default(50),
+  shuffleQuestions: boolean("shuffle_questions").notNull().default(false),
+  showAnswersAfterSubmit: boolean("show_answers_after_submit").notNull().default(true),
+  availableFrom: timestamp("available_from", { withTimezone: true }),
+  availableUntil: timestamp("available_until", { withTimezone: true }),
+  status: quizStatusEnum("status").notNull().default("draft"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  ...timestamps,
+}, (table) => [
+  index("month_quizzes_month_idx").on(table.monthId),
+  check("month_quizzes_duration_check", sql`${table.durationMinutes} IS NULL OR ${table.durationMinutes} > 0`),
+  check("month_quizzes_attempts_check", sql`${table.maxAttempts} > 0`),
+  check("month_quizzes_passing_score_check", sql`${table.passingScore} >= 0 AND ${table.passingScore} <= 100`),
+  check("month_quizzes_dates_check", sql`${table.availableUntil} IS NULL OR ${table.availableFrom} IS NULL OR ${table.availableUntil} > ${table.availableFrom}`),
+]);
+
+export const monthQuizQuestions = pgTable("month_quiz_questions", {
+  id: serial("id").primaryKey(),
+  quizId: integer("quiz_id").notNull().references(() => monthQuizzes.id, { onDelete: "cascade" }),
+  type: questionTypeEnum("type").notNull().default("single_choice"),
+  question: text("question").notNull(),
+  explanation: text("explanation"),
+  points: real("points").notNull().default(1),
+  sortOrder: integer("sort_order").notNull().default(0),
+  ...timestamps,
+}, (table) => [
+  index("month_quiz_questions_quiz_idx").on(table.quizId),
+  check("month_quiz_questions_points_check", sql`${table.points} > 0`),
+]);
+
+export const monthQuizOptions = pgTable("month_quiz_options", {
+  id: serial("id").primaryKey(),
+  questionId: integer("question_id").notNull().references(() => monthQuizQuestions.id, { onDelete: "cascade" }),
+  optionText: text("option_text").notNull(),
+  correct: boolean("correct").notNull().default(false),
+  sortOrder: integer("sort_order").notNull().default(0),
+}, (table) => [index("month_quiz_options_question_idx").on(table.questionId)]);
+
+export const studentMonthAccess = pgTable("student_month_access", {
+  id: serial("id").primaryKey(),
+  studentId: integer("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  monthId: integer("month_id").notNull().references(() => contentMonths.id, { onDelete: "cascade" }),
+  source: accessSourceEnum("source").notNull(),
+  status: accessStatusEnum("status").notNull().default("active"),
+  grantedBy: integer("granted_by").references(() => admins.id, { onDelete: "set null" }),
+  note: text("note"),
+  grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().defaultNow(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  ...timestamps,
+}, (table) => [
+  uniqueIndex("student_month_access_unique").on(table.studentId, table.monthId),
+  index("student_month_access_student_idx").on(table.studentId),
+  index("student_month_access_month_idx").on(table.monthId),
+]);
+
+export const studentLectureAccess = pgTable("student_lecture_access", {
+  id: serial("id").primaryKey(),
+  studentId: integer("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  lectureId: integer("lecture_id").notNull().references(() => lectures.id, { onDelete: "cascade" }),
+  source: accessSourceEnum("source").notNull(),
+  status: accessStatusEnum("status").notNull().default("active"),
+  grantedBy: integer("granted_by").references(() => admins.id, { onDelete: "set null" }),
+  note: text("note"),
+  grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().defaultNow(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  ...timestamps,
+}, (table) => [
+  uniqueIndex("student_lecture_access_unique").on(table.studentId, table.lectureId),
+  index("student_lecture_access_student_idx").on(table.studentId),
+  index("student_lecture_access_lecture_idx").on(table.lectureId),
+]);
 
 export const courses = pgTable("courses", {
   id: serial("id").primaryKey(),
@@ -311,7 +499,52 @@ export const coursesRelations = relations(courses, ({ one, many }) => ({
   instructor: one(admins, { fields: [courses.instructorId], references: [admins.id] }),
   modules: many(courseModules), quizzes: many(quizzes), assignments: many(assignments), enrollments: many(enrollments),
 }));
+export const contentMonthsRelations = relations(contentMonths, ({ many }) => ({
+  lectures: many(lectures),
+  studentAccess: many(studentMonthAccess),
+  quizzes: many(monthQuizzes),
+}));
+export const lecturesRelations = relations(lectures, ({ one, many }) => ({
+  month: one(contentMonths, { fields: [lectures.monthId], references: [contentMonths.id] }),
+  studentAccess: many(studentLectureAccess),
+  assignments: many(lectureAssignments),
+}));
+export const lectureAssignmentsRelations = relations(lectureAssignments, ({ one, many }) => ({
+  lecture: one(lectures, { fields: [lectureAssignments.lectureId], references: [lectures.id] }),
+  questions: many(lectureAssignmentQuestions),
+}));
+export const lectureAssignmentQuestionsRelations = relations(lectureAssignmentQuestions, ({ one, many }) => ({
+  assignment: one(lectureAssignments, { fields: [lectureAssignmentQuestions.assignmentId], references: [lectureAssignments.id] }),
+  options: many(lectureAssignmentOptions),
+}));
+export const lectureAssignmentOptionsRelations = relations(lectureAssignmentOptions, ({ one }) => ({
+  question: one(lectureAssignmentQuestions, { fields: [lectureAssignmentOptions.questionId], references: [lectureAssignmentQuestions.id] }),
+}));
+export const monthQuizzesRelations = relations(monthQuizzes, ({ one, many }) => ({
+  month: one(contentMonths, { fields: [monthQuizzes.monthId], references: [contentMonths.id] }),
+  questions: many(monthQuizQuestions),
+}));
+export const monthQuizQuestionsRelations = relations(monthQuizQuestions, ({ one, many }) => ({
+  quiz: one(monthQuizzes, { fields: [monthQuizQuestions.quizId], references: [monthQuizzes.id] }),
+  options: many(monthQuizOptions),
+}));
+export const monthQuizOptionsRelations = relations(monthQuizOptions, ({ one }) => ({
+  question: one(monthQuizQuestions, { fields: [monthQuizOptions.questionId], references: [monthQuizQuestions.id] }),
+}));
+export const studentMonthAccessRelations = relations(studentMonthAccess, ({ one }) => ({
+  student: one(students, { fields: [studentMonthAccess.studentId], references: [students.id] }),
+  month: one(contentMonths, { fields: [studentMonthAccess.monthId], references: [contentMonths.id] }),
+  admin: one(admins, { fields: [studentMonthAccess.grantedBy], references: [admins.id] }),
+}));
+export const studentLectureAccessRelations = relations(studentLectureAccess, ({ one }) => ({
+  student: one(students, { fields: [studentLectureAccess.studentId], references: [students.id] }),
+  lecture: one(lectures, { fields: [studentLectureAccess.lectureId], references: [lectures.id] }),
+  admin: one(admins, { fields: [studentLectureAccess.grantedBy], references: [admins.id] }),
+}));
 export const modulesRelations = relations(courseModules, ({ one, many }) => ({ course: one(courses, { fields: [courseModules.courseId], references: [courses.id] }), lessons: many(lessons) }));
-export const studentsRelations = relations(students, ({ many }) => ({ enrollments: many(enrollments), quizAttempts: many(quizAttempts), assignmentSubmissions: many(assignmentSubmissions) }));
+export const studentsRelations = relations(students, ({ many }) => ({
+  enrollments: many(enrollments), quizAttempts: many(quizAttempts), assignmentSubmissions: many(assignmentSubmissions),
+  monthAccess: many(studentMonthAccess), lectureAccess: many(studentLectureAccess),
+}));
 export const quizzesRelations = relations(quizzes, ({ one, many }) => ({ course: one(courses, { fields: [quizzes.courseId], references: [courses.id] }), questions: many(quizQuestions), attempts: many(quizAttempts) }));
 export const assignmentsRelations = relations(assignments, ({ one, many }) => ({ course: one(courses, { fields: [assignments.courseId], references: [courses.id] }), submissions: many(assignmentSubmissions) }));

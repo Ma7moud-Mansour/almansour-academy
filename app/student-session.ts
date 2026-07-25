@@ -4,14 +4,14 @@ import { getDb } from "../db";
 import { studentSessions, students } from "../db/schema";
 import { hashToken } from "./student-auth";
 
-export type CurrentStudent = { id: number; fullName: string; email: string };
+export type CurrentStudent = { id: number; fullName: string; email: string; academicYear: "first" | "second" };
 
 export async function getStudent(): Promise<CurrentStudent | null> {
   const token = (await cookies()).get("student_session")?.value;
   if (!token) return null;
 
   const [student] = await getDb()
-    .select({ id: students.id, fullName: students.fullName, email: students.email })
+    .select({ id: students.id, fullName: students.fullName, email: students.email, academicYear: students.academicYear })
     .from(studentSessions)
     .innerJoin(students, eq(studentSessions.studentId, students.id))
     .where(and(

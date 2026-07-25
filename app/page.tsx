@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { calculatePrice, formatEgp } from "./pricing";
 
 const Icon = ({ name }: { name: string }) => {
   const paths: Record<string, React.ReactNode> = {
@@ -19,20 +20,16 @@ const Icon = ({ name }: { name: string }) => {
   return <svg viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>;
 };
 
-const fallbackCourses = [
-  { tag: "البداية الصح", title: "أساسيات البرمجة", desc: "ابدأ من الصفر وابني طريقة تفكير المبرمج خطوة بخطوة.", lessons: "24 درس", level: "مبتدئ", icon: "</>" },
-  { tag: "الذكاء الاصطناعي", title: "AI للثانوية", desc: "افهم مفاهيم الذكاء الاصطناعي وطبّقها على مشروعات حقيقية.", lessons: "18 درس", level: "متوسط", icon: "AI" },
-  { tag: "تطبيق عملي", title: "حل المشكلات", desc: "تدريبات متدرجة وأسئلة تساعدك تتعامل مع أي مسألة بثقة.", lessons: "30 تدريب", level: "كل المستويات", icon: "{ }" },
-];
+type PublicMonth = { id:number; academicYear:"first"|"second"; monthNumber:number; title:string; slug:string; description:string; thumbnailUrl:string|null; pricePiasters:number; discountType:"percentage"|"fixed"|null; discountValue:number; discountStartsAt:string|null; discountEndsAt:string|null; lectureCount:number };
 
 const fallbackFaqs = [
-  ["هل الكورس مناسب لو أنا لسه مبتدئ؟", "أيوه، المنهج بيبدأ معاك من الصفر وبيشرح المفاهيم ببساطة قبل أي تطبيق عملي."],
+  ["هل نظام الشهور مناسب لو أنا لسه مبتدئ؟", "أيوه، المحتوى بيبدأ معاك من الأساس وبيشرح المفاهيم ببساطة قبل أي تطبيق عملي."],
   ["المحاضرات بتكون لايف ولا مسجلة؟", "فيه محاضرات مباشرة للتفاعل وحل الأسئلة، وكل محاضرة بتكون متاحة مسجلة للمراجعة في أي وقت."],
   ["هل فيه متابعة للواجبات؟", "كل وحدة فيها تدريبات وواجب عملي، مع متابعة دورية وتصحيح يوضحلك نقاط القوة والتحسين."],
 ];
 
 type ContentResponse = {
-  courses?: { tag: string; title: string; description: string; lessonsLabel: string; level: string; icon: string }[];
+  months?: PublicMonth[];
   faqs?: { question: string; answer: string }[];
   testimonials?: { studentName: string; studentLevel: string; quote: string }[];
 };
@@ -42,7 +39,7 @@ type CurrentStudent = { id: number; fullName: string; email: string };
 export default function Home() {
   const [menu, setMenu] = useState(false);
   const [faq, setFaq] = useState(0);
-  const [courses, setCourses] = useState(fallbackCourses);
+  const [months, setMonths] = useState<PublicMonth[]>([]);
   const [faqs, setFaqs] = useState(fallbackFaqs);
   const [testimonials, setTestimonials] = useState([
     { studentName: "محمد أحمد", studentLevel: "تانية ثانوي", quote: "كنت فاكر البرمجة صعبة جدًا، بس طريقة الشرح خلتني أفهم الفكرة وأحل بإيدي من أول أسبوع." },
@@ -55,7 +52,7 @@ export default function Home() {
     fetch("/api/content")
       .then((response) => response.ok ? response.json() as Promise<ContentResponse> : Promise.reject())
       .then((data) => {
-        if (data.courses?.length) setCourses(data.courses.map((course) => ({ tag: course.tag, title: course.title, desc: course.description, lessons: course.lessonsLabel, level: course.level, icon: course.icon })));
+        if (data.months) setMonths(data.months);
         if (data.faqs?.length) setFaqs(data.faqs.map((item: Record<string, string>) => [item.question, item.answer]));
         if (data.testimonials?.length) setTestimonials(data.testimonials);
       })
@@ -77,9 +74,9 @@ export default function Home() {
             <Image className="brand-logo" src="/almansour-logo.png" alt="المنصور أكاديمية البرمجة" width={190} height={66} priority />
           </button>
           <div className={`nav-links ${menu ? "open" : ""}`}>
-            <button onClick={() => go("home")}>الرئيسية</button><button onClick={() => go("courses")}>الكورسات</button><button onClick={() => go("method")}>نظام الدراسة</button><button onClick={() => go("reviews")}>آراء الطلاب</button><button onClick={() => go("faq")}>الأسئلة الشائعة</button><div className="mobile-auth">{student ? <><span>أهلاً، {firstName(student.fullName)}</span><form action="/api/auth/signout" method="post"><button type="submit">تسجيل الخروج</button></form></> : <><Link href="/signin">تسجيل الدخول</Link><Link href="/signup">إنشاء حساب</Link></>}</div>
+            <button onClick={() => go("home")}>الرئيسية</button><button onClick={() => go("courses")}>الشهور</button><button onClick={() => go("method")}>نظام الدراسة</button><button onClick={() => go("reviews")}>آراء الطلاب</button><button onClick={() => go("faq")}>الأسئلة الشائعة</button><div className="mobile-auth">{student ? <><Link href="/dashboard">محتواي</Link><form action="/api/auth/signout" method="post"><button type="submit">تسجيل الخروج</button></form></> : <><Link href="/signin">تسجيل الدخول</Link><Link href="/signup">إنشاء حساب</Link></>}</div>
           </div>
-          <div className="auth-nav">{student ? <><span className="student-greeting">أهلاً، {firstName(student.fullName)}</span><form action="/api/auth/signout" method="post"><button className="signin-link" type="submit">تسجيل الخروج</button></form></> : <><Link href="/signin" className="signin-link">تسجيل الدخول</Link><Link href="/signup" className="nav-cta">إنشاء حساب <Icon name="arrow" /></Link></>}</div>
+          <div className="auth-nav">{student ? <><Link href="/dashboard" className="student-greeting">أهلاً، {firstName(student.fullName)} · محتواي</Link><form action="/api/auth/signout" method="post"><button className="signin-link" type="submit">تسجيل الخروج</button></form></> : <><Link href="/signin" className="signin-link">تسجيل الدخول</Link><Link href="/signup" className="nav-cta">إنشاء حساب <Icon name="arrow" /></Link></>}</div>
           <button className="menu-btn" onClick={() => setMenu(!menu)} aria-label="فتح القائمة"><Icon name={menu ? "close" : "menu"} /></button>
         </nav>
       </header>
@@ -103,7 +100,7 @@ export default function Home() {
         <div className="hero-strip"><div className="container"><span><Icon name="check"/>شرح بسيط وواضح</span><span><Icon name="check"/>تطبيقات ومشروعات</span><span><Icon name="check"/>متابعة وواجبات</span><span><Icon name="check"/>محتوى متاح 24/7</span></div></div>
       </section>
 
-      <section className="section courses" id="courses"><div className="container"><div className="section-head"><div><span className="kicker">ابدأ من مكانك</span><h2>مسارات مصممة عشان <em>تتفوق</em></h2></div><p>كل مسار بيجمع بين الشرح والتطبيق والمتابعة، عشان تفهم وتعرف تستخدم اللي اتعلمته.</p></div><div className="course-grid">{courses.map((c,i)=><article className="course-card" key={c.title}><div className={`course-icon c${i}`}>{c.icon}</div><span className="course-tag">{c.tag}</span><h3>{c.title}</h3><p>{c.desc}</p><div className="course-meta"><span><Icon name="play"/>{c.lessons}</span><span><Icon name="clock"/>{c.level}</span></div><button onClick={() => go("join")}>اعرف التفاصيل <Icon name="arrow"/></button></article>)}</div></div></section>
+      <section className="section courses" id="courses"><div className="container"><div className="section-head"><div><span className="kicker">اختار محتواك</span><h2>المحتوى منظم على <em>شهور</em></h2></div><p>اشترك في الشهر كاملًا بكل محاضراته وواجباته وكويزه، أو اختار محاضرة منفردة تناسب احتياجك.</p></div><div className="course-grid">{months.map((month,i)=>{const price=calculatePrice(month);return <article className="course-card" key={month.id}><div className={`course-icon c${i%3}`}>{String(month.monthNumber).padStart(2,"0")}</div><span className="course-tag">{month.academicYear==="first"?"أولى ثانوي":"تانية ثانوي"}</span><h3>{month.title}</h3><p>{month.description}</p><div className="course-meta"><span><Icon name="play"/>{month.lectureCount} محاضرة</span><span><Icon name="clock"/>{price.discountActive?<> <s>{formatEgp(price.originalPrice)}</s> {formatEgp(price.finalPrice)}</>:formatEgp(price.originalPrice)}</span></div><Link className="course-details-link" href={student?`/months/${month.slug}`:"/signup"}>اعرف التفاصيل <Icon name="arrow"/></Link></article>})}{!months.length&&<div className="student-empty"><h3>سيتم نشر الشهور الدراسية قريبًا</h3></div>}</div></div></section>
 
       <section className="section method" id="method"><div className="container method-grid"><div className="method-copy"><span className="kicker">نظام المنصور</span><h2>من أول شرح لحد ما<br/><em>تكتب الكود بنفسك</em></h2><p>مش بنحفظك إجابات. بنبني معاك الأساس، وبعدها نخليك تجرب وتغلط وتفهم لحد ما توصل للحل بنفسك.</p><div className="steps">{[["01","افهم الفكرة","شرح مبسط بأمثلة من الواقع"],["02","شوف التطبيق","حل مباشر خطوة بخطوة"],["03","جرّب بنفسك","واجبات وتدريبات متدرجة"],["04","تابع تقدمك","Feedback مستمر على شغلك"]].map(x=><div className="step" key={x[0]}><b>{x[0]}</b><div><h3>{x[1]}</h3><p>{x[2]}</p></div></div>)}</div></div><div className="method-panel"><div className="lesson-head"><span>درس اليوم</span><b>أساسيات الـ Python</b></div><div className="video-box"><button aria-label="تشغيل الدرس"><Icon name="play"/></button><span>08:42</span></div><div className="progress-label"><b>تقدمك في المسار</b><span>68%</span></div><div className="progress"><i/></div><div className="next"><span><Icon name="check"/></span><div><b>خلصت أول 16 درس!</b><small>كمّل، فاضلك 8 دروس على الشهادة</small></div></div></div></div></section>
 
@@ -113,7 +110,7 @@ export default function Home() {
 
       <section className="cta-section" id="join"><div className="container cta-box"><div><span>جاهز تبدأ؟</span><h2>مستقبلك في البرمجة<br/>يبدأ من هنا.</h2><p>احجز مكانك دلوقتي وابدأ رحلة حقيقية من الفهم للتطبيق.</p></div><div className="cta-actions"><a href="tel:01099602388" className="cta-white">01099602388 <small>للحجز والاستفسار</small></a><a href="https://wa.me/201099602388" target="_blank" rel="noreferrer" className="cta-outline">تواصل واتساب <Icon name="arrow"/></a></div></div></section>
 
-      <footer><div className="container footer-grid"><div className="footer-brand"><div className="brand"><span className="brand-mark">م</span><span><b>المنصور</b><small>أكاديمية البرمجة</small></span></div><p>تعليم البرمجة والذكاء الاصطناعي لطلاب الثانوية بأسلوب بسيط، عملي، ومستمر.</p></div><div><h4>روابط سريعة</h4><button onClick={()=>go("courses")}>الكورسات</button><button onClick={()=>go("method")}>نظام الدراسة</button><button onClick={()=>go("faq")}>الأسئلة الشائعة</button></div><div><h4>تواصل معنا</h4><a href="tel:01099602388">01099602388</a><a href="https://wa.me/201099602388">WhatsApp</a></div></div><div className="copyright container">© 2026 منصة المنصور — كل الحقوق محفوظة <span>صُنعت بشغف عشان الجيل الجاي</span></div></footer>
+      <footer><div className="container footer-grid"><div className="footer-brand"><div className="brand"><span className="brand-mark">م</span><span><b>المنصور</b><small>أكاديمية البرمجة</small></span></div><p>تعليم البرمجة والذكاء الاصطناعي لطلاب الثانوية بأسلوب بسيط، عملي، ومستمر.</p></div><div><h4>روابط سريعة</h4><button onClick={()=>go("courses")}>الشهور</button><button onClick={()=>go("method")}>نظام الدراسة</button><button onClick={()=>go("faq")}>الأسئلة الشائعة</button></div><div><h4>تواصل معنا</h4><a href="tel:01099602388">01099602388</a><a href="https://wa.me/201099602388">WhatsApp</a></div></div><div className="copyright container">© 2026 منصة المنصور — كل الحقوق محفوظة <span>صُنعت بشغف عشان الجيل الجاي</span></div></footer>
     </main>
   );
 }
