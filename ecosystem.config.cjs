@@ -8,6 +8,9 @@ module.exports = {
     exec_mode: "fork",
     autorestart: true,
     max_memory_restart: "600M",
+    time: true,
+    kill_timeout: 10000,
+    listen_timeout: 10000,
     env: { NODE_ENV: "production", PORT: process.env.PORT || 3000 },
   }],
 };

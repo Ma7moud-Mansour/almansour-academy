@@ -1,0 +1,14 @@
+type Bucket={count:number;resetAt:number};
+const buckets=new Map<string,Bucket>();
+
+export function enforceRateLimit(request:Request,scope:string,identifier:string,limit:number,windowMs:number){
+  const now=Date.now(),ip=clientIp(request),key=`${scope}:${ip}:${identifier.trim().toLowerCase()}`,current=buckets.get(key);
+  if(!current||current.resetAt<=now){buckets.set(key,{count:1,resetAt:now+windowMs});cleanup(now);return null;}
+  if(current.count>=limit){
+    const retryAfter=Math.max(1,Math.ceil((current.resetAt-now)/1000));
+    return Response.json({error:`محاولات كثيرة، حاول بعد ${retryAfter} ثانية`},{status:429,headers:{"Retry-After":String(retryAfter),"Cache-Control":"no-store"}});
+  }
+  current.count+=1;return null;
+}
+export function clientIp(request:Request){return request.headers.get("cf-connecting-ip")?.trim()||request.headers.get("x-real-ip")?.trim()||request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";}
+function cleanup(now:number){if(buckets.size<2000)return;for(const [key,bucket] of buckets)if(bucket.resetAt<=now)buckets.delete(key);}

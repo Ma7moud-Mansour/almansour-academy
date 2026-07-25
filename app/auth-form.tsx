@@ -137,7 +137,7 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
             {error && <p className="error-message" role="alert">{error}</p>}
           </form>}
           <div className="auth-switch">{signup ? "عندك حساب بالفعل؟" : "لسه معندكش حساب؟"} <Link href={signup ? "/signin" : "/signup"}>{signup ? "سجّل دخول" : "اعمل حساب جديد"}</Link></div>
-          <p className="terms">بالمتابعة أنت موافق على شروط الاستخدام وسياسة الخصوصية.</p>
+          <p className="terms">بالمتابعة أنت موافق على <Link href="/terms">شروط الاستخدام</Link> و<Link href="/privacy">سياسة الخصوصية</Link>.</p>
         </div>
       </section>
     </main>

@@ -38,3 +38,13 @@ npm run dev
 اربط مستودع GitHub كتطبيق Node.js/Next.js، وأضف متغيرات البيئة الموجودة في `.env.example`. استخدم أمر البناء `npm run build` وأمر التشغيل `npm start`، وطبّق `npm run db:migrate` قبل تشغيل أول نسخة.
 
 على Hostinger VPS مع CloudPanel: أنشئ Node.js Site بإصدار Node 22 ومنفذ داخلي مثل 3000، ثم شغّل `bash scripts/deploy-hostinger.sh` من مجلد المشروع. ملف `ecosystem.config.cjs` يحافظ على تشغيل التطبيق عبر PM2.
+
+## فحص الإنتاج والنسخ الاحتياطي
+
+بعد كل نشر شغّل `npm run db:check` ثم افتح `/api/health` وتأكد أن الحالة `ok`. لإعداد نسخة احتياطية يومية أضف إلى cron:
+
+```bash
+0 3 * * * cd /home/almansour/htdocs/elmansour.online && set -a && . ./.env.production && set +a && bash scripts/backup-postgres.sh >> /home/almansour/backups/postgres.log 2>&1
+```
+
+قبل الإطلاق تأكد أن دومين الإرسال موثّق داخل Resend وأن سجلات SPF وDKIM صحيحة، وأضف سجل DMARC للدومين. بعد إنشاء أول `super_admin` غيّر أو احذف `ADMIN_BOOTSTRAP_PASSWORD` من بيئة الإنتاج.

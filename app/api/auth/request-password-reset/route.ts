@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { studentPasswordResets, students } from "../../../../db/schema";
 import { createVerificationCode, hashVerificationCode, sendPasswordResetEmail, verificationExpiry } from "../../../verification-email";
+import { enforceRateLimit } from "../../../rate-limit";
 
 const GENERIC_MESSAGE = "لو البريد مسجل عندنا، هيوصلك كود إعادة التعيين خلال دقائق";
 const RESEND_DELAY_MS = 60_000;
@@ -10,6 +11,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json() as Record<string, unknown>;
     const email = String(body.email ?? "").trim().toLowerCase();
+    const limited=enforceRateLimit(request,"request-password-reset",email,3,10*60_000);if(limited)return limited;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Response.json({ message: GENERIC_MESSAGE });
 
     const db = getDb();

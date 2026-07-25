@@ -3,6 +3,7 @@ import { getDb } from "../../../../db";
 import { studentPasswordResets, studentSessions, students } from "../../../../db/schema";
 import { hashPassword } from "../../../student-auth";
 import { hashVerificationCode } from "../../../verification-email";
+import { enforceRateLimit } from "../../../rate-limit";
 
 const MAX_ATTEMPTS = 5;
 
@@ -12,6 +13,7 @@ export async function POST(request: Request) {
     const email = String(body.email ?? "").trim().toLowerCase();
     const code = String(body.code ?? "").replace(/\D/g, "");
     const password = String(body.password ?? "");
+    const limited=enforceRateLimit(request,"reset-password",email,10,15*60_000);if(limited)return limited;
     if (!/^\d{6}$/.test(code)) return error("اكتب الكود المكوّن من 6 أرقام", 400);
     if (password.length < 8) return error("كلمة المرور الجديدة يجب ألا تقل عن 8 حروف", 400);
 

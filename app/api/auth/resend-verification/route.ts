@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { pendingStudentRegistrations } from "../../../../db/schema";
 import { createVerificationCode, hashVerificationCode, sendVerificationEmail, verificationExpiry } from "../../../verification-email";
+import { enforceRateLimit } from "../../../rate-limit";
 
 const RESEND_DELAY_MS = 60_000;
 
@@ -9,6 +10,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json() as Record<string, unknown>;
     const email = String(body.email ?? "").trim().toLowerCase();
+    const limited=enforceRateLimit(request,"resend-verification",email,3,10*60_000);if(limited)return limited;
     const db = getDb();
     const [pending] = await db.select().from(pendingStudentRegistrations).where(eq(pendingStudentRegistrations.email, email)).limit(1);
     if (!pending) return error("طلب التسجيل غير موجود. ابدأ التسجيل من جديد", 404);

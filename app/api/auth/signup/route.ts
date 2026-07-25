@@ -3,6 +3,7 @@ import { getDb } from "../../../../db";
 import { pendingStudentRegistrations, students } from "../../../../db/schema";
 import { hashPassword } from "../../../student-auth";
 import { createVerificationCode, hashVerificationCode, sendVerificationEmail, verificationExpiry } from "../../../verification-email";
+import { enforceRateLimit } from "../../../rate-limit";
 
 const years = new Set(["first", "second"]);
 const governorates = new Set([
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
     const guardianOccupation = clean(body.guardianOccupation);
     const guardianPhone = normalizePhone(body.guardianPhone);
     const password = String(body.password ?? "");
+    const limited=enforceRateLimit(request,"student-signup",email,5,60*60_000);if(limited)return limited;
 
     if (fullName.length < 5 || !fullName.includes(" ")) return error("اكتب الاسم بالكامل", 400);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return error("البريد الإلكتروني غير صحيح", 400);

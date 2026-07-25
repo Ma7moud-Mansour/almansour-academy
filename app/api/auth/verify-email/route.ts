@@ -2,6 +2,7 @@ import { and, eq, gt, lt } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { pendingStudentRegistrations, students } from "../../../../db/schema";
 import { hashVerificationCode } from "../../../verification-email";
+import { enforceRateLimit } from "../../../rate-limit";
 
 const MAX_ATTEMPTS = 5;
 
@@ -10,6 +11,7 @@ export async function POST(request: Request) {
     const body = await request.json() as Record<string, unknown>;
     const email = String(body.email ?? "").trim().toLowerCase();
     const code = String(body.code ?? "").replace(/\D/g, "");
+    const limited=enforceRateLimit(request,"verify-email",email,10,15*60_000);if(limited)return limited;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) return error("اكتب كود التأكيد المكوّن من 6 أرقام", 400);
 
     const db = getDb();

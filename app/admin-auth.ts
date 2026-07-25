@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { getDb } from "../db";
 import { adminSessions, admins } from "../db/schema";
 import { hashToken } from "./student-auth";
+export type AdminRole="super_admin"|"admin"|"instructor"|"content_editor";
 
 export async function getAdmin() {
   const token = (await cookies()).get("admin_session")?.value;
@@ -17,8 +18,9 @@ export async function getAdmin() {
   return admin ?? null;
 }
 
-export async function requireApiAdmin() {
+export async function requireApiAdmin(allowed:AdminRole[]=["super_admin","admin"]) {
   const admin = await getAdmin();
   if (!admin) return Response.json({ error: "غير مصرح لك بتنفيذ هذا الإجراء" }, { status: 401 });
+  if(!allowed.includes(admin.role))return Response.json({error:"ليس لديك صلاحية لتنفيذ هذا الإجراء"},{status:403});
   return admin;
 }

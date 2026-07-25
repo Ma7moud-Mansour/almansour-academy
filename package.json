@@ -11,9 +11,11 @@
     "start": "next start",
     "lint": "eslint . --ignore-pattern .next",
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && npm run lint",
+    "test": "npm run test:unit && npm run typecheck && npm run lint",
+    "test:unit": "node --experimental-strip-types --test tests/*.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:check": "node scripts/db-check.mjs",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

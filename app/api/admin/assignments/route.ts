@@ -4,6 +4,7 @@ import {
   lectureAssignmentOptions, lectureAssignmentQuestions, lectureAssignments,
 } from "../../../../db/schema";
 import { requireApiAdmin } from "../../../admin-auth";
+import { writeAudit } from "../../../audit";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ type Payload = Record<string, unknown> & { resource?: "assignment" | "question";
 type OptionInput = { text?: unknown; correct?: unknown };
 
 export async function GET() {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);
   if (auth instanceof Response) return auth;
   const db = getDb();
   const [assignments, questions, options] = await Promise.all([
@@ -24,7 +25,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);
   if (auth instanceof Response) return auth;
   try {
     const body = await request.json() as Payload;
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
       if (!lectureId || !text(body.title) || !text(body.description)) return invalid();
       if (status(body.status) === "published") return Response.json({ error: "أضف سؤالًا واحدًا على الأقل قبل النشر" }, { status: 400 });
       const [item] = await db.insert(lectureAssignments).values(assignmentValues(body, lectureId)).returning();
+      await writeAudit(auth.id,"create","assignment",item.id,{lectureId});
       return Response.json({ item }, { status: 201 });
     }
     if (body.resource === "question") {
@@ -45,6 +47,7 @@ export async function POST(request: Request) {
         if (parsed.options.length) await tx.insert(lectureAssignmentOptions).values(parsed.options.map((option, sortOrder) => ({ questionId: question.id, ...option, sortOrder })));
         return question;
       });
+      await writeAudit(auth.id,"create","assignment_question",item.id,{assignmentId});
       return Response.json({ item }, { status: 201 });
     }
     return invalid();
@@ -55,7 +58,7 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);
   if (auth instanceof Response) return auth;
   try {
     const body = await request.json() as Payload;
@@ -70,6 +73,7 @@ export async function PUT(request: Request) {
         if (!question) return Response.json({ error: "أضف سؤالًا واحدًا على الأقل قبل النشر" }, { status: 400 });
       }
       await db.update(lectureAssignments).set({ ...assignmentValues(body, lectureId), updatedAt: new Date() }).where(eq(lectureAssignments.id, id));
+      await writeAudit(auth.id,"update","assignment",id,{lectureId,status:status(body.status)});
       return Response.json({ ok: true });
     }
     if (body.resource === "question") {
@@ -80,6 +84,7 @@ export async function PUT(request: Request) {
         await tx.delete(lectureAssignmentOptions).where(eq(lectureAssignmentOptions.questionId, id));
         if (parsed.options.length) await tx.insert(lectureAssignmentOptions).values(parsed.options.map((option, sortOrder) => ({ questionId: id, ...option, sortOrder })));
       });
+      await writeAudit(auth.id,"update","assignment_question",id);
       return Response.json({ ok: true });
     }
     return invalid();
@@ -90,7 +95,7 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);
   if (auth instanceof Response) return auth;
   try {
     const body = await request.json() as Payload;
@@ -100,6 +105,7 @@ export async function DELETE(request: Request) {
     if (body.resource === "assignment") await db.delete(lectureAssignments).where(eq(lectureAssignments.id, id));
     else if (body.resource === "question") await db.delete(lectureAssignmentQuestions).where(eq(lectureAssignmentQuestions.id, id));
     else return invalid();
+    await writeAudit(auth.id,"delete",body.resource,id);
     return Response.json({ ok: true });
   } catch (cause) {
     console.error("Admin assignment delete failed", cause);

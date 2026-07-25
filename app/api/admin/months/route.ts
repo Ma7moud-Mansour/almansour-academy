@@ -3,6 +3,7 @@ import { getDb } from "../../../../db";
 import { contentMonths, lectures } from "../../../../db/schema";
 import { requireApiAdmin } from "../../../admin-auth";
 import { poundsToPiasters } from "../../../pricing";
+import { writeAudit } from "../../../audit";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,7 @@ type Resource = "month" | "lecture";
 type Payload = Record<string, unknown> & { resource?: Resource; id?: number };
 
 export async function GET() {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);
   if (auth instanceof Response) return auth;
   const db = getDb();
   const [months, lectureRows] = await Promise.all([
@@ -21,7 +22,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);
   if (auth instanceof Response) return auth;
   try {
     const body = await request.json() as Payload;
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
         ...discount(body), sortOrder: integer(body.sortOrder), published,
         publishedAt: published ? new Date() : null,
       }).returning();
+      await writeAudit(auth.id,"create","month",item.id,{published:item.published});
       return Response.json({ item }, { status: 201 });
     }
     if (body.resource === "lecture") {
@@ -50,6 +52,7 @@ export async function POST(request: Request) {
         preview: bool(body.preview), sortOrder: integer(body.sortOrder), published,
         publishedAt: published ? new Date() : null,
       }).returning();
+      await writeAudit(auth.id,"create","lecture",item.id,{monthId,published:item.published});
       return Response.json({ item }, { status: 201 });
     }
     return invalid();
@@ -60,7 +63,7 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);
   if (auth instanceof Response) return auth;
   try {
     const body = await request.json() as Payload;
@@ -89,6 +92,7 @@ export async function PUT(request: Request) {
         publishedAt: published ? new Date() : null, updatedAt,
       }).where(eq(lectures.id, id));
     } else return invalid();
+    await writeAudit(auth.id,"update",body.resource,id,{published:bool(body.published)});
     return Response.json({ ok: true });
   } catch (cause) {
     console.error("Admin content month update failed", cause);
@@ -97,7 +101,7 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);
   if (auth instanceof Response) return auth;
   const body = await request.json() as Payload;
   const id = positiveInt(body.id);
@@ -106,6 +110,7 @@ export async function DELETE(request: Request) {
   if (body.resource === "month") await db.delete(contentMonths).where(eq(contentMonths.id, id));
   else if (body.resource === "lecture") await db.delete(lectures).where(eq(lectures.id, id));
   else return invalid();
+  await writeAudit(auth.id,"delete",body.resource,id);
   return Response.json({ ok: true });
 }
 

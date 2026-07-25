@@ -5,10 +5,11 @@ import {
   monthQuizAnswers, monthQuizAttempts, monthQuizQuestions, monthQuizzes, students,
 } from "../../../../db/schema";
 import { requireApiAdmin } from "../../../admin-auth";
+import { writeAudit } from "../../../audit";
 export const dynamic="force-dynamic";
 
 export async function GET(){
-  const auth=await requireApiAdmin();if(auth instanceof Response)return auth;const db=getDb();
+  const auth=await requireApiAdmin(["super_admin","admin","instructor"]);if(auth instanceof Response)return auth;const db=getDb();
   const [assignmentRows,quizRows]=await Promise.all([
     db.select({attemptId:lectureAssignmentAttempts.id,studentName:students.fullName,assessmentTitle:lectureAssignments.title,answerId:lectureAssignmentAnswers.id,question:lectureAssignmentQuestions.question,textAnswer:lectureAssignmentAnswers.textAnswer,points:lectureAssignmentQuestions.points})
       .from(lectureAssignmentAttempts).innerJoin(students,eq(lectureAssignmentAttempts.studentId,students.id)).innerJoin(lectureAssignments,eq(lectureAssignmentAttempts.assignmentId,lectureAssignments.id)).innerJoin(lectureAssignmentAnswers,eq(lectureAssignmentAnswers.attemptId,lectureAssignmentAttempts.id)).innerJoin(lectureAssignmentQuestions,eq(lectureAssignmentAnswers.questionId,lectureAssignmentQuestions.id))
@@ -20,18 +21,18 @@ export async function GET(){
   return Response.json({items:[...assignmentRows.map(row=>({kind:"assignment" as const,...row})),...quizRows.map(row=>({kind:"quiz" as const,...row}))]});
 }
 export async function PUT(request:Request){
-  const auth=await requireApiAdmin();if(auth instanceof Response)return auth;
+  const auth=await requireApiAdmin(["super_admin","admin","instructor"]);if(auth instanceof Response)return auth;
   try{
     const body=await request.json() as {kind?:string;answerId?:number;awardedPoints?:number};const answerId=Number(body.answerId),awarded=Number(body.awardedPoints);
     if(!Number.isInteger(answerId)||answerId<1||!Number.isFinite(awarded)||awarded<0)return invalid();
     const db=getDb();
     if(body.kind==="assignment"){
       const [row]=await db.select({attemptId:lectureAssignmentAnswers.attemptId,points:lectureAssignmentQuestions.points}).from(lectureAssignmentAnswers).innerJoin(lectureAssignmentQuestions,eq(lectureAssignmentAnswers.questionId,lectureAssignmentQuestions.id)).where(eq(lectureAssignmentAnswers.id,answerId)).limit(1);if(!row||awarded>row.points)return invalid();
-      await db.update(lectureAssignmentAnswers).set({awardedPoints:awarded,correct:awarded===row.points}).where(eq(lectureAssignmentAnswers.id,answerId));await finalizeAssignment(row.attemptId);return Response.json({ok:true});
+      await db.update(lectureAssignmentAnswers).set({awardedPoints:awarded,correct:awarded===row.points}).where(eq(lectureAssignmentAnswers.id,answerId));await finalizeAssignment(row.attemptId);await writeAudit(auth.id,"grade","assignment_answer",answerId,{attemptId:row.attemptId,awardedPoints:awarded});return Response.json({ok:true});
     }
     if(body.kind==="quiz"){
       const [row]=await db.select({attemptId:monthQuizAnswers.attemptId,points:monthQuizQuestions.points}).from(monthQuizAnswers).innerJoin(monthQuizQuestions,eq(monthQuizAnswers.questionId,monthQuizQuestions.id)).where(eq(monthQuizAnswers.id,answerId)).limit(1);if(!row||awarded>row.points)return invalid();
-      await db.update(monthQuizAnswers).set({awardedPoints:awarded,correct:awarded===row.points}).where(eq(monthQuizAnswers.id,answerId));await finalizeQuiz(row.attemptId);return Response.json({ok:true});
+      await db.update(monthQuizAnswers).set({awardedPoints:awarded,correct:awarded===row.points}).where(eq(monthQuizAnswers.id,answerId));await finalizeQuiz(row.attemptId);await writeAudit(auth.id,"grade","quiz_answer",answerId,{attemptId:row.attemptId,awardedPoints:awarded});return Response.json({ok:true});
     }
     return invalid();
   }catch(cause){console.error("Admin grading failed",cause);return Response.json({error:"تعذر حفظ التصحيح"},{status:500});}

@@ -2,11 +2,13 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { adminSessions, admins } from "../../../../db/schema";
 import { hashPassword, hashToken, randomToken, verifyPassword } from "../../../student-auth";
+import { enforceRateLimit } from "../../../rate-limit";
 
 export async function POST(request: Request) {
   const body = await request.json() as Record<string, unknown>;
   const email = String(body.email ?? "").trim().toLowerCase();
   const password = String(body.password ?? "");
+  const limited=enforceRateLimit(request,"admin-signin",email,5,15*60_000);if(limited)return limited;
   if (!email || !password) return Response.json({ error: "أدخل البريد وكلمة المرور" }, { status: 400 });
   const db = getDb();
 

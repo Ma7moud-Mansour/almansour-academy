@@ -2,6 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { monthQuizOptions, monthQuizQuestions, monthQuizzes } from "../../../../db/schema";
 import { requireApiAdmin } from "../../../admin-auth";
+import { writeAudit } from "../../../audit";
 
 export const dynamic = "force-dynamic";
 type QuestionType = "single_choice"|"multiple_choice"|"true_false"|"short_answer";
@@ -9,7 +10,7 @@ type Payload = Record<string,unknown> & { resource?:"quiz"|"question"; id?:numbe
 type OptionInput = { text?:unknown; correct?:unknown };
 
 export async function GET(){
-  const auth=await requireApiAdmin();if(auth instanceof Response)return auth;
+  const auth=await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);if(auth instanceof Response)return auth;
   const db=getDb();
   const [quizzes,questions,options]=await Promise.all([
     db.select().from(monthQuizzes).orderBy(asc(monthQuizzes.monthId),asc(monthQuizzes.sortOrder),asc(monthQuizzes.id)),
@@ -19,42 +20,44 @@ export async function GET(){
   return Response.json({quizzes,questions,options});
 }
 export async function POST(request:Request){
-  const auth=await requireApiAdmin();if(auth instanceof Response)return auth;
+  const auth=await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);if(auth instanceof Response)return auth;
   try{
     const body=await request.json() as Payload;const db=getDb();
     if(body.resource==="quiz"){
       const monthId=positiveInt(body.monthId);if(!monthId||!text(body.title)||!text(body.description))return invalid();
       if(state(body.status)==="published")return Response.json({error:"أضف سؤالًا واحدًا على الأقل قبل النشر"},{status:400});
-      const [item]=await db.insert(monthQuizzes).values(quizValues(body,monthId)).returning();return Response.json({item},{status:201});
+      const [item]=await db.insert(monthQuizzes).values(quizValues(body,monthId)).returning();await writeAudit(auth.id,"create","month_quiz",item.id,{monthId});return Response.json({item},{status:201});
     }
     if(body.resource==="question"){
       const quizId=positiveInt(body.quizId),parsed=questionValues(body);if(!quizId||!parsed)return invalid();
       const item=await db.transaction(async tx=>{const [question]=await tx.insert(monthQuizQuestions).values({quizId,...parsed.question}).returning();if(parsed.options.length)await tx.insert(monthQuizOptions).values(parsed.options.map((option,sortOrder)=>({questionId:question.id,...option,sortOrder})));return question;});
+      await writeAudit(auth.id,"create","month_quiz_question",item.id,{quizId});
       return Response.json({item},{status:201});
     }
     return invalid();
   }catch(cause){console.error("Admin month quiz create failed",cause);return serverError();}
 }
 export async function PUT(request:Request){
-  const auth=await requireApiAdmin();if(auth instanceof Response)return auth;
+  const auth=await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);if(auth instanceof Response)return auth;
   try{
     const body=await request.json() as Payload,id=positiveInt(body.id);if(!id)return invalid();const db=getDb();
     if(body.resource==="quiz"){
       const monthId=positiveInt(body.monthId);if(!monthId||!text(body.title)||!text(body.description))return invalid();
       if(state(body.status)==="published"){const [question]=await db.select({id:monthQuizQuestions.id}).from(monthQuizQuestions).where(eq(monthQuizQuestions.quizId,id)).limit(1);if(!question)return Response.json({error:"أضف سؤالًا واحدًا على الأقل قبل النشر"},{status:400});}
-      await db.update(monthQuizzes).set({...quizValues(body,monthId),updatedAt:new Date()}).where(eq(monthQuizzes.id,id));return Response.json({ok:true});
+      await db.update(monthQuizzes).set({...quizValues(body,monthId),updatedAt:new Date()}).where(eq(monthQuizzes.id,id));await writeAudit(auth.id,"update","month_quiz",id,{monthId,status:state(body.status)});return Response.json({ok:true});
     }
     if(body.resource==="question"){
       const parsed=questionValues(body);if(!parsed)return invalid();
       await db.transaction(async tx=>{await tx.update(monthQuizQuestions).set({...parsed.question,updatedAt:new Date()}).where(eq(monthQuizQuestions.id,id));await tx.delete(monthQuizOptions).where(eq(monthQuizOptions.questionId,id));if(parsed.options.length)await tx.insert(monthQuizOptions).values(parsed.options.map((option,sortOrder)=>({questionId:id,...option,sortOrder})));});
+      await writeAudit(auth.id,"update","month_quiz_question",id);
       return Response.json({ok:true});
     }
     return invalid();
   }catch(cause){console.error("Admin month quiz update failed",cause);return serverError();}
 }
 export async function DELETE(request:Request){
-  const auth=await requireApiAdmin();if(auth instanceof Response)return auth;
-  try{const body=await request.json() as Payload,id=positiveInt(body.id);if(!id)return invalid();const db=getDb();if(body.resource==="quiz")await db.delete(monthQuizzes).where(eq(monthQuizzes.id,id));else if(body.resource==="question")await db.delete(monthQuizQuestions).where(eq(monthQuizQuestions.id,id));else return invalid();return Response.json({ok:true});}
+  const auth=await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);if(auth instanceof Response)return auth;
+  try{const body=await request.json() as Payload,id=positiveInt(body.id);if(!id)return invalid();const db=getDb();if(body.resource==="quiz")await db.delete(monthQuizzes).where(eq(monthQuizzes.id,id));else if(body.resource==="question")await db.delete(monthQuizQuestions).where(eq(monthQuizQuestions.id,id));else return invalid();await writeAudit(auth.id,"delete",body.resource,id);return Response.json({ok:true});}
   catch(cause){console.error("Admin month quiz delete failed",cause);return serverError();}
 }
 function quizValues(body:Payload,monthId:number){

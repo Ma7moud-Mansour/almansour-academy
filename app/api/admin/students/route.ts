@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { students } from "../../../../db/schema";
 import { requireApiAdmin } from "../../../admin-auth";
+import { writeAudit } from "../../../audit";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,7 @@ export async function PUT(request: Request) {
     governorate: clean(body.governorate), guardianOccupation: clean(body.guardianOccupation),
     guardianPhone: phone(body.guardianPhone), active: body.active === true, updatedAt: new Date(),
   }).where(eq(students.id, id));
+  await writeAudit(auth.id,"update","student",id,{active:body.active===true,academicYear});
   return Response.json({ ok: true });
 }
 
@@ -42,6 +44,7 @@ export async function DELETE(request: Request) {
   const body = await request.json() as { id?: number };
   if (!body.id) return Response.json({ error: "طالب غير صالح" }, { status: 400 });
   await getDb().delete(students).where(eq(students.id, body.id));
+  await writeAudit(auth.id,"delete","student",body.id);
   return Response.json({ ok: true });
 }
 
