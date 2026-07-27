@@ -1,0 +1,23 @@
+import type { MetadataRoute } from "next";
+
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    name: "منصة المنصور لتعليم البرمجة",
+    short_name: "المنصور",
+    description: "تعليم البرمجة والذكاء الاصطناعي لطلاب المرحلة الثانوية.",
+    start_url: "/",
+    display: "standalone",
+    background_color: "#ffffff",
+    theme_color: "#061d43",
+    lang: "ar",
+    dir: "rtl",
+    icons: [
+      {
+        src: "/favicon.svg",
+        sizes: "any",
+        type: "image/svg+xml",
+        purpose: "any",
+      },
+    ],
+  };
+}
