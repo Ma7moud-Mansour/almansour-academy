@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import "@fontsource/tajawal/400.css";
 import "@fontsource/tajawal/500.css";
 import "@fontsource/tajawal/700.css";
@@ -27,11 +28,11 @@ export const metadata: Metadata = {
   category: "education",
   keywords: [
     "تعلم البرمجة",
-    "برمجة للثانوية",
-    "الذكاء الاصطناعي للطلاب",
+    "كورسات لطلاب الجامعات",
+    "الذكاء الاصطناعي للجامعات",
     "تعليم Python",
     "منصة المنصور",
-    "كورسات برمجة أونلاين",
+    "كورسات أونلاين مصر",
   ],
   alternates: { canonical: "/" },
   robots: {
@@ -73,6 +74,7 @@ export const viewport: Viewport = {
   themeColor: "#061d43",
   colorScheme: "light",
 };
+export const dynamic = "force-dynamic";
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -106,15 +108,17 @@ const structuredData = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const nonce = (await headers()).get("x-nonce") || undefined;
   return (
     <html lang="ar" dir="rtl">
       <body>
         <script
+          nonce={nonce}
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
         />

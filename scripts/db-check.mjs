@@ -1,14 +1,34 @@
 import postgres from "postgres";
-const url=process.env.DATABASE_URL;
-if(!url){console.error("DATABASE_URL is required");process.exit(1);}
-const client=postgres(url,{max:1,connect_timeout:10});
-const expected=["students","student_sessions","content_months","lectures","student_month_access","student_lecture_access","lecture_assignments","lecture_assignment_attempts","month_quizzes","month_quiz_attempts","audit_logs"];
-try{
-  const rows=await client`select unnest(${expected}::text[]) as name, to_regclass(unnest(${expected}::text[]))::text as relation`;
-  const missing=rows.filter(row=>!row.relation).map(row=>row.name);
-  if(missing.length)throw new Error(`Missing tables: ${missing.join(", ")}`);
-  const [migration]=await client`select to_regclass('drizzle.__drizzle_migrations')::text as relation`;
-  if(!migration?.relation)throw new Error("Drizzle migration history table is missing");
+
+const url = process.env.DATABASE_URL;
+if (!url) { console.error("DATABASE_URL is required"); process.exit(1); }
+
+const expected = [
+  "admins", "admin_sessions", "students", "student_sessions", "pending_student_registrations", "student_password_resets",
+  "course_categories", "courses", "course_modules", "lessons", "enrollments", "lesson_progress",
+  "quizzes", "quiz_questions", "quiz_options", "quiz_attempts", "quiz_answers",
+  "assignments", "assignment_questions", "assignment_options", "assignment_attempts", "assignment_answers",
+  "course_reviews", "announcements", "faqs", "testimonials", "audit_logs",
+];
+
+const client = postgres(url, { max: 1, connect_timeout: 10, ssl: sslMode(url) });
+try {
+  const rows = await client`select name, to_regclass('public.' || name)::text as relation from unnest(${expected}::text[]) as expected(name)`;
+  const missing = rows.filter((row) => !row.relation).map((row) => row.name);
+  if (missing.length) throw new Error(`Missing tables: ${missing.join(", ")}`);
+  const [migration] = await client`select to_regclass('drizzle.__drizzle_migrations')::text as relation`;
+  if (!migration?.relation) throw new Error("Drizzle migration history table is missing");
   console.log(`Database check passed: ${expected.length} required tables and migration history are available.`);
-}catch(cause){console.error("Database check failed:",cause instanceof Error?cause.message:cause);process.exitCode=1;}
-finally{await client.end();}
+} catch (cause) {
+  console.error("Database check failed:", cause instanceof Error ? cause.message : cause);
+  process.exitCode = 1;
+} finally {
+  await client.end();
+}
+
+function sslMode(connectionString) {
+  const configured = process.env.DATABASE_SSL?.trim().toLowerCase();
+  if (configured === "require") return "require";
+  if (configured === "disable") return false;
+  return ["localhost", "127.0.0.1", "::1"].includes(new URL(connectionString).hostname.toLowerCase()) ? false : "require";
+}

@@ -1,11 +1,10 @@
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "../db";
 import {
-  lectureAssignmentAnswers, lectureAssignmentAttempts, lectureAssignmentOptions,
-  lectureAssignmentQuestions, lectureAssignments, monthQuizAnswers, monthQuizAttempts,
-  monthQuizOptions, monthQuizQuestions, monthQuizzes,
+  assignmentAnswers, assignmentAttempts, assignmentOptions, assignmentQuestions, assignments,
+  quizAnswers, quizAttempts, quizOptions, quizQuestions, quizzes,
 } from "../db/schema";
-import { canAccessLecture, canAccessMonth } from "./student-content";
+import { canAccessCourse } from "./student-content";
 import type { CurrentStudent } from "./student-session";
 import { deterministicShuffle, expiresAt } from "./assessment-utils";
 
@@ -45,8 +44,8 @@ export async function startStudentAssessment(kind:AssessmentKind,id:number,stude
   const attemptNumber=latest.attempts.length+1,maxScore=latest.questions.reduce((sum,question)=>sum+question.points,0),db=getDb();
   try{
     const [attempt]=kind==="assignment"
-      ?await db.insert(lectureAssignmentAttempts).values({assignmentId:id,studentId:student.id,attemptNumber,status:"in_progress",maxScore}).returning({id:lectureAssignmentAttempts.id})
-      :await db.insert(monthQuizAttempts).values({quizId:id,studentId:student.id,attemptNumber,status:"in_progress",maxScore}).returning({id:monthQuizAttempts.id});
+      ?await db.insert(assignmentAttempts).values({assignmentId:id,studentId:student.id,attemptNumber,status:"in_progress",maxScore}).returning({id:assignmentAttempts.id})
+      :await db.insert(quizAttempts).values({quizId:id,studentId:student.id,attemptNumber,status:"in_progress",maxScore}).returning({id:quizAttempts.id});
     return {ok:true,attemptId:attempt.id} as const;
   }catch{
     const concurrent=await loadRaw(kind,id,student,true);const found=concurrent?.attempts.find(attempt=>attempt.status==="in_progress");
@@ -79,15 +78,15 @@ export async function submitStudentAssessment(kind:AssessmentKind,id:number,stud
   const status=pendingManual?"submitted":"graded";
   if(kind==="assignment"){
     await db.transaction(async tx=>{
-      const [claimed]=await tx.update(lectureAssignmentAttempts).set({status,score:pendingManual?null:score,maxScore,percentage:pendingManual?null:percentage,passed:pendingManual?null:passed,submittedAt:now,gradedAt:pendingManual?null:now}).where(and(eq(lectureAssignmentAttempts.id,attempt.id),eq(lectureAssignmentAttempts.status,"in_progress"))).returning({id:lectureAssignmentAttempts.id});
+      const [claimed]=await tx.update(assignmentAttempts).set({status,score:pendingManual?null:score,maxScore,percentage:pendingManual?null:percentage,passed:pendingManual?null:passed,submittedAt:now,gradedAt:pendingManual?null:now}).where(and(eq(assignmentAttempts.id,attempt.id),eq(assignmentAttempts.status,"in_progress"))).returning({id:assignmentAttempts.id});
       if(!claimed)throw new Error("ATTEMPT_ALREADY_CLOSED");
-      if(graded.length)await tx.insert(lectureAssignmentAnswers).values(graded.map(answer=>({attemptId:attempt.id,...answer})));
+      if(graded.length)await tx.insert(assignmentAnswers).values(graded.map(answer=>({attemptId:attempt.id,...answer})));
     });
   }else{
     await db.transaction(async tx=>{
-      const [claimed]=await tx.update(monthQuizAttempts).set({status,score:pendingManual?null:score,maxScore,percentage:pendingManual?null:percentage,passed:pendingManual?null:passed,submittedAt:now,gradedAt:pendingManual?null:now}).where(and(eq(monthQuizAttempts.id,attempt.id),eq(monthQuizAttempts.status,"in_progress"))).returning({id:monthQuizAttempts.id});
+      const [claimed]=await tx.update(quizAttempts).set({status,score:pendingManual?null:score,maxScore,percentage:pendingManual?null:percentage,passed:pendingManual?null:passed,submittedAt:now,gradedAt:pendingManual?null:now}).where(and(eq(quizAttempts.id,attempt.id),eq(quizAttempts.status,"in_progress"))).returning({id:quizAttempts.id});
       if(!claimed)throw new Error("ATTEMPT_ALREADY_CLOSED");
-      if(graded.length)await tx.insert(monthQuizAnswers).values(graded.map(answer=>({attemptId:attempt.id,...answer})));
+      if(graded.length)await tx.insert(quizAnswers).values(graded.map(answer=>({attemptId:attempt.id,...answer})));
     });
   }
   return {ok:true,pendingManual,score:pendingManual?null:score,maxScore,percentage:pendingManual?null:percentage,passed:pendingManual?null:passed,attemptNumber:attempt.attemptNumber} as const;
@@ -96,28 +95,28 @@ export async function submitStudentAssessment(kind:AssessmentKind,id:number,stud
 async function loadRaw(kind:AssessmentKind,id:number,student:CurrentStudent,enforceWindow=false){
   const db=getDb(),now=new Date();
   if(kind==="assignment"){
-    const [assessment]=await db.select().from(lectureAssignments).where(and(eq(lectureAssignments.id,id),eq(lectureAssignments.status,"published"))).limit(1);
-    if(!assessment||!await canAccessLecture(student,assessment.lectureId)||(enforceWindow&&!inWindow(assessment,now)))return null;
+    const [assessment]=await db.select().from(assignments).where(and(eq(assignments.id,id),eq(assignments.status,"published"))).limit(1);
+    if(!assessment||!await canAccessCourse(student,assessment.courseId)||(enforceWindow&&!inWindow(assessment,now)))return null;
     const [questions,allOptions,attempts]=await Promise.all([
-      db.select().from(lectureAssignmentQuestions).where(eq(lectureAssignmentQuestions.assignmentId,id)).orderBy(asc(lectureAssignmentQuestions.sortOrder),asc(lectureAssignmentQuestions.id)),
-      db.select().from(lectureAssignmentOptions).orderBy(asc(lectureAssignmentOptions.sortOrder),asc(lectureAssignmentOptions.id)),
-      db.select().from(lectureAssignmentAttempts).where(and(eq(lectureAssignmentAttempts.assignmentId,id),eq(lectureAssignmentAttempts.studentId,student.id))).orderBy(asc(lectureAssignmentAttempts.attemptNumber)),
+      db.select().from(assignmentQuestions).where(eq(assignmentQuestions.assignmentId,id)).orderBy(asc(assignmentQuestions.sortOrder),asc(assignmentQuestions.id)),
+      db.select().from(assignmentOptions).orderBy(asc(assignmentOptions.sortOrder),asc(assignmentOptions.id)),
+      db.select().from(assignmentAttempts).where(and(eq(assignmentAttempts.assignmentId,id),eq(assignmentAttempts.studentId,student.id))).orderBy(asc(assignmentAttempts.attemptNumber)),
     ]);const ids=new Set(questions.map(question=>question.id));return {assessment,questions,options:allOptions.filter(option=>ids.has(option.questionId)),attempts};
   }
-  const [assessment]=await db.select().from(monthQuizzes).where(and(eq(monthQuizzes.id,id),eq(monthQuizzes.status,"published"))).limit(1);
-  if(!assessment||!await canAccessMonth(student,assessment.monthId)||(enforceWindow&&!inWindow(assessment,now)))return null;
+  const [assessment]=await db.select().from(quizzes).where(and(eq(quizzes.id,id),eq(quizzes.status,"published"))).limit(1);
+  if(!assessment||!await canAccessCourse(student,assessment.courseId)||(enforceWindow&&!inWindow(assessment,now)))return null;
   const [questions,allOptions,attempts]=await Promise.all([
-    db.select().from(monthQuizQuestions).where(eq(monthQuizQuestions.quizId,id)).orderBy(asc(monthQuizQuestions.sortOrder),asc(monthQuizQuestions.id)),
-    db.select().from(monthQuizOptions).orderBy(asc(monthQuizOptions.sortOrder),asc(monthQuizOptions.id)),
-    db.select().from(monthQuizAttempts).where(and(eq(monthQuizAttempts.quizId,id),eq(monthQuizAttempts.studentId,student.id))).orderBy(asc(monthQuizAttempts.attemptNumber)),
+    db.select().from(quizQuestions).where(eq(quizQuestions.quizId,id)).orderBy(asc(quizQuestions.sortOrder),asc(quizQuestions.id)),
+    db.select().from(quizOptions).orderBy(asc(quizOptions.sortOrder),asc(quizOptions.id)),
+    db.select().from(quizAttempts).where(and(eq(quizAttempts.quizId,id),eq(quizAttempts.studentId,student.id))).orderBy(asc(quizAttempts.attemptNumber)),
   ]);const ids=new Set(questions.map(question=>question.id));return {assessment,questions,options:allOptions.filter(option=>ids.has(option.questionId)),attempts};
 }
 
 async function expireTimedOut(kind:AssessmentKind,attempts:{id:number;status:string;startedAt:Date}[],duration:number|null){
   if(!duration)return;const db=getDb(),now=Date.now();
   for(const attempt of attempts.filter(item=>item.status==="in_progress"&&item.startedAt.getTime()+duration*60_000<=now)){
-    if(kind==="assignment")await db.update(lectureAssignmentAttempts).set({status:"expired",submittedAt:new Date()}).where(and(eq(lectureAssignmentAttempts.id,attempt.id),eq(lectureAssignmentAttempts.status,"in_progress")));
-    else await db.update(monthQuizAttempts).set({status:"expired",submittedAt:new Date()}).where(and(eq(monthQuizAttempts.id,attempt.id),eq(monthQuizAttempts.status,"in_progress")));
+    if(kind==="assignment")await db.update(assignmentAttempts).set({status:"expired",submittedAt:new Date()}).where(and(eq(assignmentAttempts.id,attempt.id),eq(assignmentAttempts.status,"in_progress")));
+    else await db.update(quizAttempts).set({status:"expired",submittedAt:new Date()}).where(and(eq(quizAttempts.id,attempt.id),eq(quizAttempts.status,"in_progress")));
   }
 }
 
@@ -125,8 +124,8 @@ async function buildHistory(kind:AssessmentKind,raw:Awaited<ReturnType<typeof lo
   const db=getDb(),history=[];
   for(const attempt of raw.attempts.filter(item=>item.status!=="in_progress").slice().reverse()){
     const answers=kind==="assignment"
-      ?await db.select().from(lectureAssignmentAnswers).where(eq(lectureAssignmentAnswers.attemptId,attempt.id))
-      :await db.select().from(monthQuizAnswers).where(eq(monthQuizAnswers.attemptId,attempt.id));
+      ?await db.select().from(assignmentAnswers).where(eq(assignmentAnswers.attemptId,attempt.id))
+      :await db.select().from(quizAnswers).where(eq(quizAnswers.attemptId,attempt.id));
     history.push({id:attempt.id,attemptNumber:attempt.attemptNumber,status:attempt.status,score:attempt.score,maxScore:attempt.maxScore,percentage:attempt.percentage,passed:attempt.passed,startedAt:attempt.startedAt,submittedAt:attempt.submittedAt,
       review:showReview&&attempt.status==="graded"?raw.questions.map(question=>{const answer=answers.find(item=>item.questionId===question.id);return {questionId:question.id,question:question.question,explanation:question.explanation,awardedPoints:answer?.awardedPoints??0,points:question.points,textAnswer:answer?.textAnswer??null,selectedOptions:raw.options.filter(option=>answer?.selectedOptionIds.includes(option.id)).map(option=>option.optionText),correctOptions:raw.options.filter(option=>option.questionId===question.id&&option.correct).map(option=>option.optionText)};}):[],
     });

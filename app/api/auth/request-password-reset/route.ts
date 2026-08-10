@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     const body = await request.json() as Record<string, unknown>;
     const email = String(body.email ?? "").trim().toLowerCase();
     const limited=enforceRateLimit(request,"request-password-reset",email,3,10*60_000);if(limited)return limited;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Response.json({ message: GENERIC_MESSAGE });
+    if (email.length>255||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Response.json({ message: GENERIC_MESSAGE });
 
     const db = getDb();
     const [student] = await db.select({ id: students.id, fullName: students.fullName })
@@ -32,7 +32,11 @@ export async function POST(request: Request) {
     try {
       await sendPasswordResetEmail(email, student.fullName, code);
     } catch (cause) {
-      await db.delete(studentPasswordResets).where(eq(studentPasswordResets.studentId, student.id));
+      if (existing) {
+        await db.update(studentPasswordResets).set({ codeHash: existing.codeHash, expiresAt: existing.expiresAt, attempts: existing.attempts, lastSentAt: existing.lastSentAt, updatedAt: existing.updatedAt }).where(eq(studentPasswordResets.id, existing.id));
+      } else {
+        await db.delete(studentPasswordResets).where(eq(studentPasswordResets.studentId, student.id));
+      }
       throw cause;
     }
     return Response.json({ message: GENERIC_MESSAGE });

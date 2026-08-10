@@ -1,5 +1,3 @@
-import { hashToken } from "./student-auth";
-
 const CODE_TTL_MINUTES = 10;
 
 export function createVerificationCode() {
@@ -13,7 +11,18 @@ export function verificationExpiry() {
 }
 
 export function hashVerificationCode(email: string, code: string) {
-  return hashToken(`${email}:${code}`);
+  const secret = process.env.AUTH_CODE_SECRET?.trim();
+  if ((!secret || secret.length < 32) && process.env.NODE_ENV === "production") throw new Error("AUTH_CODE_SECRET must contain at least 32 characters");
+  return hmacToken(secret || "almansour-local-development-only", `${email.toLowerCase()}:${code}`);
+}
+
+async function hmacToken(secret: string, value: string) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
+  let binary = "";
+  signature.forEach((byte) => { binary += String.fromCharCode(byte); });
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
 export async function sendVerificationEmail(email: string, fullName: string, code: string) {

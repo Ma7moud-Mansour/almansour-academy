@@ -1,50 +1,79 @@
 # منصة المنصور
 
-منصة تعليمية عربية مبنية بـ Next.js وPostgreSQL وDrizzle ORM، ومهيأة للنشر على أي استضافة Node.js مثل Hostinger.
+منصة كورسات عربية لطلاب الجامعات مبنية بـ Next.js 16 وPostgreSQL وDrizzle ORM. تشمل كتالوج كورسات وصفحة مستقلة لكل كورس، وحدات ومحاضرات، اشتراكات وصلاحيات، تقدم الطالب، واجبات واختبارات قابلة للتخصيص، تصحيح يدوي، إعلانات، تقييمات، واستعادة كلمة المرور بالبريد.
 
 ## التشغيل المحلي
 
-المتطلبات:
-
-- Node.js 22 أو أحدث
-- PostgreSQL 15 أو أحدث، محليًا أو عبر Supabase/Neon
-
-انسخ `.env.example` إلى `.env.local` واضبط `DATABASE_URL` وبيانات أول حساب أدمن، ثم شغّل:
+المتطلبات: Node.js 22.13 أو أحدث وPostgreSQL 15 أو أحدث.
 
 ```bash
+cp .env.example .env.local
 npm install
 npm run db:migrate
 npm run dev
 ```
 
-أول تسجيل ناجح في `/admin/login` باستخدام قيم `ADMIN_BOOTSTRAP_*` ينشئ حساب `super_admin` إذا لم يوجد أي أدمن.
+اضبط `DATABASE_URL` و`DATABASE_SSL` وبيانات `ADMIN_BOOTSTRAP_*` قبل التشغيل. أول دخول ناجح إلى `/admin/login` ينشئ حساب `super_admin` فقط إذا كانت قاعدة البيانات لا تحتوي على أي حساب إدارة.
 
-## الأوامر
+## متغيرات الإنتاج الأساسية
 
-- `npm run dev`: تشغيل التطوير
-- `npm run build`: بناء نسخة الإنتاج
-- `npm start`: تشغيل نسخة الإنتاج
-- `npm test`: فحص TypeScript وESLint
-- `npm run db:generate`: إنشاء migration بعد تعديل الجداول
-- `npm run db:migrate`: تطبيق migrations على PostgreSQL
-- `npm run db:studio`: فتح واجهة Drizzle Studio
+- `DATABASE_URL`: رابط PostgreSQL.
+- `DATABASE_SSL`: استخدم `disable` لاتصال PostgreSQL المحلي على نفس الـVPS و`require` لمزوّد خارجي يدعم SSL.
+- `NEXT_PUBLIC_SITE_URL`: الدومين النهائي، مثل `https://elmansour.online`.
+- `RESEND_API_KEY` و`RESEND_FROM_EMAIL`: حساب Resend ودومين إرسال موثّق.
+- `AUTH_CODE_SECRET`: قيمة عشوائية طويلة مستقلة لتوقيع أكواد التحقق والاستعادة.
+- `ADMIN_BOOTSTRAP_*`: لإنشاء أول مدير فقط؛ احذف كلمة المرور من البيئة بعد إنشاء الحساب.
 
-## قاعدة البيانات
-
-المخطط داخل `db/schema.ts` ويشمل الإدارة والطلاب والكورسات والوحدات والدروس والتسجيلات والتقدم والكويزات والأسئلة والإجابات والمحاولات والواجبات والتسليمات والإعلانات وسجل عمليات الإدارة.
-
-## النشر على Hostinger
-
-اربط مستودع GitHub كتطبيق Node.js/Next.js، وأضف متغيرات البيئة الموجودة في `.env.example`. استخدم أمر البناء `npm run build` وأمر التشغيل `npm start`، وطبّق `npm run db:migrate` قبل تشغيل أول نسخة.
-
-على Hostinger VPS مع CloudPanel: أنشئ Node.js Site بإصدار Node 22 ومنفذ داخلي مثل 3000، ثم شغّل `bash scripts/deploy-hostinger.sh` من مجلد المشروع. ملف `ecosystem.config.cjs` يحافظ على تشغيل التطبيق عبر PM2.
-
-## فحص الإنتاج والنسخ الاحتياطي
-
-بعد كل نشر شغّل `npm run db:check` ثم افتح `/api/health` وتأكد أن الحالة `ok`. لإعداد نسخة احتياطية يومية أضف إلى cron:
+لتوليد الأسرار على Linux:
 
 ```bash
-0 3 * * * cd /home/almansour/htdocs/elmansour.online && set -a && . ./.env.production && set +a && bash scripts/backup-postgres.sh >> /home/almansour/backups/postgres.log 2>&1
+openssl rand -base64 48
 ```
 
-قبل الإطلاق تأكد أن دومين الإرسال موثّق داخل Resend وأن سجلات SPF وDKIM صحيحة، وأضف سجل DMARC للدومين. بعد إنشاء أول `super_admin` غيّر أو احذف `ADMIN_BOOTSTRAP_PASSWORD` من بيئة الإنتاج.
+## أوامر الجودة وقاعدة البيانات
+
+```bash
+npm test             # unit tests + TypeScript + ESLint
+npm run build        # production build
+npm run db:generate  # بعد تعديل db/schema.ts
+npm run db:migrate
+npm run db:check     # يتأكد من الجداول وسجل migrations
+npm run db:cleanup   # يحذف الجلسات والأكواد المنتهية
+```
+
+المخطط داخل `db/schema.ts` ويضم 27 جدولًا للمستخدمين والكورسات والتعلّم والتقييمات والإدارة.
+
+> تنبيه ترحيل: migration `0007_university_course_platform` يحوّل النسخة القديمة من نظام الثانوية/الشهور إلى نظام الجامعة/الكورسات، ويحذف بيانات الطلاب والمحتوى القديم مع الحفاظ على حسابات الإدارة. خذ نسخة احتياطية قبل تطبيقه على أي قاعدة تحتوي بيانات مطلوبة.
+
+## النشر على Hostinger VPS
+
+من مستخدم التطبيق داخل مجلد المشروع:
+
+```bash
+set -a
+source .env.production
+set +a
+bash scripts/deploy-hostinger.sh
+```
+
+السكريبت ينفّذ `git pull --ff-only` و`npm ci` ثم migrations وفحص قاعدة البيانات والبناء وإعادة تشغيل PM2. تأكد أن Nginx/CloudPanel يمرّر HTTPS إلى المنفذ المحلي ويستبدل هيدرز `X-Forwarded-For` و`X-Forwarded-Host` بقيم موثوقة.
+
+## النسخ الاحتياطي والصيانة
+
+نسخة PostgreSQL يومية وتنظيف بيانات المصادقة المنتهية:
+
+```cron
+0 3 * * * cd /home/almansour/htdocs/elmansour.online && set -a && . ./.env.production && set +a && bash scripts/backup-postgres.sh >> /home/almansour/backups/postgres.log 2>&1
+20 3 * * * cd /home/almansour/htdocs/elmansour.online && set -a && . ./.env.production && set +a && npm run db:cleanup >> /home/almansour/backups/cleanup.log 2>&1
+```
+
+بعد كل نشر شغّل `npm run db:check` وافتح `/api/health`. جهّز تنبيهًا خارجيًا عند رجوع حالة غير `200`، واختبر استعادة نسخة احتياطية دوريًا، وليس إنشاء النسخة فقط.
+
+## قائمة إطلاق مختصرة
+
+- توثيق دومين Resend وضبط SPF وDKIM وDMARC.
+- إزالة `ADMIN_BOOTSTRAP_PASSWORD` بعد إنشاء أول مدير.
+- نشر ثلاثة كورسات مكتملة على الأقل للحصول على أفضل استفادة من structured data الخاصة بالكورسات.
+- إضافة Google Search Console ورفع `/sitemap.xml`.
+- اختبار التسجيل، كود البريد، الدخول، الاستعادة، منح كورس، تشغيل محاضرة، تسليم تقييم، والتصحيح على بيئة staging قبل فتح المنصة.
+- الدفع الإلكتروني غير مفعّل حاليًا؛ منح الاشتراك يتم من لوحة الإدارة حتى اكتمال تكامل فوري.

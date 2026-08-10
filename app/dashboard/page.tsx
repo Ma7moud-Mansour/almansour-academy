@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { calculatePrice, formatEgp } from "../pricing";
-import { getStudentCatalog } from "../student-content";
+import { getStudentAnnouncements, getStudentCatalog } from "../student-content";
 import StudentHeader from "../student-header";
 import { getStudent } from "../student-session";
 
@@ -10,19 +10,21 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   const student = await getStudent();
   if (!student) redirect("/signin");
-  const months = await getStudentCatalog(student);
+  const [catalog,announcements] = await Promise.all([getStudentCatalog(student),getStudentAnnouncements(student)]);
+  const enrolled = catalog.filter((course) => course.enrolled);
   return <main className="student-area" dir="rtl">
     <StudentHeader student={student}/>
-    <section className="student-hero container"><span>حساب الطالب</span><h1>محتواك الدراسي</h1><p>الشهور والمحاضرات الخاصة بـ{student.academicYear === "first" ? " أولى ثانوي" : " تانية ثانوي"}.</p></section>
-    <section className="student-month-grid container">{months.map(month => {
-      const available = month.lectures.filter(lecture => lecture.accessible).length;
-      const value = calculatePrice(month);
-      return <article className="student-month-card" key={month.id}>
-        <div className={month.owned ? "student-access-badge owned" : "student-access-badge"}>{month.owned ? "مشترك في الشهر" : available ? `${available} محاضرة متاحة` : "غير مشترك"}</div>
-        <small>الشهر {month.monthNumber}</small><h2>{month.title}</h2><p>{month.description}</p>
-        <div className="student-card-meta"><span>{month.lectures.length} محاضرة</span><b>{value.discountActive ? formatEgp(value.finalPrice) : formatEgp(value.originalPrice)}</b></div>
-        <Link href={`/months/${month.slug}`}>{month.owned || available ? "عرض المحتوى" : "عرض التفاصيل"}</Link>
+    <section className="student-hero container"><span>حساب الطالب</span><h1>كورساتي</h1><p>{student.faculty} · الفرقة {student.studyYear} · {student.university}</p></section>
+    {announcements.length>0&&<section className="dashboard-announcements container"><h2>آخر الإعلانات</h2><div>{announcements.map(item=><article key={item.id}><small>{item.courseTitle||"إعلان عام"}</small><h3>{item.title}</h3><p>{item.body}</p></article>)}</div></section>}
+    <section className="student-month-grid container">{enrolled.map(course => {
+      const value = calculatePrice(course);
+      return <article className="student-month-card" key={course.id}>
+        <div className="student-access-badge owned">مشترك في الكورس</div>
+        <small>{course.level}</small><h2>{course.title}</h2><p>{course.description}</p>
+        <div className="student-card-meta"><span>{course.lessonCount} محاضرة · أنجزت {course.progressPercent}%</span><b>{formatEgp(value.finalPrice)}</b></div>
+        <div className="course-progress" aria-label={`نسبة الإنجاز ${course.progressPercent}%`}><span style={{width:`${course.progressPercent}%`}}/></div>
+        <Link href={`/learn/${course.slug}`}>متابعة التعلم</Link>
       </article>;
-    })}{!months.length && <div className="student-empty"><h2>لا توجد شهور منشورة لسنّتك حاليًا</h2><p>المحتوى الجديد هيظهر هنا بمجرد نشره.</p></div>}</section>
+    })}{!enrolled.length && <div className="student-empty"><h2>لم تشترك في أي كورس بعد</h2><p>تصفح الكورسات واختار الكورس المناسب لك.</p><Link href="/courses">تصفح الكورسات</Link></div>}</section>
   </main>;
 }

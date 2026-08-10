@@ -5,34 +5,25 @@ import { hashPassword } from "../../../student-auth";
 import { createVerificationCode, hashVerificationCode, sendVerificationEmail, verificationExpiry } from "../../../verification-email";
 import { enforceRateLimit } from "../../../rate-limit";
 
-const years = new Set(["first", "second"]);
-const governorates = new Set([
-  "القاهرة", "الجيزة", "الإسكندرية", "الدقهلية", "البحر الأحمر", "البحيرة", "الفيوم", "الغربية",
-  "الإسماعيلية", "المنوفية", "المنيا", "القليوبية", "الوادي الجديد", "السويس", "أسوان", "أسيوط",
-  "بني سويف", "بورسعيد", "دمياط", "الشرقية", "جنوب سيناء", "كفر الشيخ", "مطروح", "الأقصر",
-  "قنا", "شمال سيناء", "سوهاج",
-]);
-
 export async function POST(request: Request) {
   try {
     const body = await request.json() as Record<string, unknown>;
     const fullName = clean(body.fullName);
     const email = clean(body.email).toLowerCase();
     const phone = normalizePhone(body.phone);
-    const academicYear = clean(body.academicYear);
-    const governorate = clean(body.governorate);
-    const guardianOccupation = clean(body.guardianOccupation);
-    const guardianPhone = normalizePhone(body.guardianPhone);
+    const studyYear = Number(body.studyYear);
+    const faculty = clean(body.faculty);
+    const university = clean(body.university);
     const password = String(body.password ?? "");
     const limited=enforceRateLimit(request,"student-signup",email,5,60*60_000);if(limited)return limited;
 
-    if (fullName.length < 5 || !fullName.includes(" ")) return error("اكتب الاسم بالكامل", 400);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return error("البريد الإلكتروني غير صحيح", 400);
-    if (!isEgyptianPhone(phone) || !isEgyptianPhone(guardianPhone)) return error("رقم الموبايل يجب أن يكون رقمًا مصريًا صحيحًا", 400);
-    if (!years.has(academicYear)) return error("اختر السنة الدراسية", 400);
-    if (!governorates.has(governorate)) return error("اختر المحافظة", 400);
-    if (guardianOccupation.length < 2) return error("اكتب مهنة ولي الأمر", 400);
-    if (password.length < 8) return error("كلمة المرور يجب ألا تقل عن 8 حروف", 400);
+    if (fullName.length < 5 || fullName.length > 160 || !fullName.includes(" ")) return error("اكتب الاسم بالكامل بحد أقصى 160 حرفًا", 400);
+    if (email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return error("البريد الإلكتروني غير صحيح", 400);
+    if (!isEgyptianPhone(phone)) return error("رقم الموبايل يجب أن يكون رقمًا مصريًا صحيحًا", 400);
+    if (!Number.isInteger(studyYear) || studyYear < 1 || studyYear > 7) return error("اختر السنة الجامعية", 400);
+    if (faculty.length < 2 || faculty.length > 180) return error("اكتب اسم الكلية", 400);
+    if (university.length < 2 || university.length > 180) return error("اكتب اسم الجامعة", 400);
+    if (password.length < 10 || password.length > 256) return error("كلمة المرور يجب أن تكون من 10 إلى 256 حرفًا", 400);
 
     const db = getDb();
     const duplicate = await db.select({ email: students.email, phone: students.phone })
@@ -54,8 +45,8 @@ export async function POST(request: Request) {
     const codeHash = await hashVerificationCode(email, code);
     await db.delete(pendingStudentRegistrations).where(or(eq(pendingStudentRegistrations.email, email), eq(pendingStudentRegistrations.phone, phone)));
     const [pending] = await db.insert(pendingStudentRegistrations).values({
-      fullName, email, phone, academicYear: academicYear as "first" | "second", governorate,
-      guardianOccupation, guardianPhone, passwordHash: passwordData.hash, passwordSalt: passwordData.salt,
+      fullName, email, phone, studyYear, faculty, university,
+      passwordHash: passwordData.hash, passwordSalt: passwordData.salt,
       verificationCodeHash: codeHash, verificationExpiresAt: verificationExpiry(), lastSentAt: new Date(),
     }).returning({ id: pendingStudentRegistrations.id });
 

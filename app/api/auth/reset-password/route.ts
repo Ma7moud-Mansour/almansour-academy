@@ -1,7 +1,7 @@
 import { and, eq, gt, lt } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { studentPasswordResets, studentSessions, students } from "../../../../db/schema";
-import { hashPassword } from "../../../student-auth";
+import { hashPassword, secureTokenEquals } from "../../../student-auth";
 import { hashVerificationCode } from "../../../verification-email";
 import { enforceRateLimit } from "../../../rate-limit";
 
@@ -14,8 +14,9 @@ export async function POST(request: Request) {
     const code = String(body.code ?? "").replace(/\D/g, "");
     const password = String(body.password ?? "");
     const limited=enforceRateLimit(request,"reset-password",email,10,15*60_000);if(limited)return limited;
+    if(email.length>255||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return error("بيانات الاستعادة غير صحيحة",400);
     if (!/^\d{6}$/.test(code)) return error("اكتب الكود المكوّن من 6 أرقام", 400);
-    if (password.length < 8) return error("كلمة المرور الجديدة يجب ألا تقل عن 8 حروف", 400);
+    if (password.length < 10 || password.length > 256) return error("كلمة المرور الجديدة يجب أن تكون من 10 إلى 256 حرفًا", 400);
 
     const db = getDb();
     const [reset] = await db.select({
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
     if (reset.attempts >= MAX_ATTEMPTS) return error("تجاوزت عدد المحاولات. اطلب كودًا جديدًا", 429);
 
     const suppliedHash = await hashVerificationCode(email, code);
-    if (suppliedHash !== reset.codeHash) {
+    if (!secureTokenEquals(suppliedHash, reset.codeHash)) {
       await db.update(studentPasswordResets).set({ attempts: reset.attempts + 1, updatedAt: new Date() }).where(eq(studentPasswordResets.id, reset.id));
       return error(`الكود غير صحيح. متبقي ${MAX_ATTEMPTS - reset.attempts - 1} محاولات`, 400);
     }

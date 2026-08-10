@@ -2,6 +2,7 @@ import { and, eq, gt, lt } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { pendingStudentRegistrations, students } from "../../../../db/schema";
 import { hashVerificationCode } from "../../../verification-email";
+import { secureTokenEquals } from "../../../student-auth";
 import { enforceRateLimit } from "../../../rate-limit";
 
 const MAX_ATTEMPTS = 5;
@@ -12,7 +13,7 @@ export async function POST(request: Request) {
     const email = String(body.email ?? "").trim().toLowerCase();
     const code = String(body.code ?? "").replace(/\D/g, "");
     const limited=enforceRateLimit(request,"verify-email",email,10,15*60_000);if(limited)return limited;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) return error("اكتب كود التأكيد المكوّن من 6 أرقام", 400);
+    if (email.length>255||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) return error("اكتب كود التأكيد المكوّن من 6 أرقام", 400);
 
     const db = getDb();
     const [pending] = await db.select().from(pendingStudentRegistrations).where(eq(pendingStudentRegistrations.email, email)).limit(1);
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
     if (pending.verificationAttempts >= MAX_ATTEMPTS) return error("تجاوزت عدد المحاولات. اطلب كودًا جديدًا", 429);
 
     const suppliedHash = await hashVerificationCode(email, code);
-    if (suppliedHash !== pending.verificationCodeHash) {
+    if (!secureTokenEquals(suppliedHash, pending.verificationCodeHash)) {
       await db.update(pendingStudentRegistrations).set({ verificationAttempts: pending.verificationAttempts + 1, updatedAt: new Date() }).where(eq(pendingStudentRegistrations.id, pending.id));
       return error(`الكود غير صحيح. متبقي ${MAX_ATTEMPTS - pending.verificationAttempts - 1} محاولات`, 400);
     }
@@ -36,8 +37,7 @@ export async function POST(request: Request) {
       if (!stillPending) throw new Error("Verification request is no longer valid");
       const [created] = await tx.insert(students).values({
         fullName: stillPending.fullName, email: stillPending.email, phone: stillPending.phone,
-        academicYear: stillPending.academicYear, governorate: stillPending.governorate,
-        guardianOccupation: stillPending.guardianOccupation, guardianPhone: stillPending.guardianPhone,
+        studyYear: stillPending.studyYear, faculty: stillPending.faculty, university: stillPending.university,
         passwordHash: stillPending.passwordHash, passwordSalt: stillPending.passwordSalt,
         emailVerifiedAt: new Date(),
       }).returning({ id: students.id, fullName: students.fullName, email: students.email });

@@ -4,8 +4,8 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import StudentAccessModal from "./student-access-modal";
 
 type Student = {
-  id: number; fullName: string; email: string; phone: string; academicYear: "first" | "second";
-  governorate: string; guardianOccupation: string; guardianPhone: string; active: boolean; createdAt: string;
+  id: number; fullName: string; email: string; phone: string; studyYear: number;
+  faculty: string; university: string; active: boolean; createdAt: string;
 };
 
 export default function StudentsPanel() {
@@ -44,20 +44,21 @@ export default function StudentsPanel() {
     {message && <div className="admin-message">{message}</div>}
     <div className="admin-list">{students.map((student) => <article key={student.id}>
       <div className={student.active ? "status live" : "status"}>{student.active ? "نشط" : "موقوف"}</div>
-      <div className="admin-item-copy"><b>{student.fullName}</b><p>{student.email} · {student.phone} · {student.academicYear === "first" ? "أولى ثانوي" : "تانية ثانوي"} · {student.governorate}</p></div>
+      <div className="admin-item-copy"><b>{student.fullName}</b><p>{student.email} · {student.phone} · الفرقة {student.studyYear} · {student.faculty} · {student.university}</p></div>
       <div className="admin-actions"><button onClick={() => setManagingAccess(student)}>الصلاحيات</button><button onClick={() => setEditing(student)}>تعديل</button><button className="danger" onClick={() => remove(student.id)}>حذف</button></div>
     </article>)}</div>
     {editing && <div className="admin-modal"><form onSubmit={save}>
       <div className="modal-head"><h2>تعديل بيانات الطالب</h2><button type="button" onClick={() => setEditing(null)}>×</button></div>
       <label>الاسم<input name="fullName" defaultValue={editing.fullName} required /></label>
       <label>الموبايل<input name="phone" defaultValue={editing.phone} required /></label>
-      <label>السنة<select name="academicYear" defaultValue={editing.academicYear}><option value="first">أولى ثانوي</option><option value="second">تانية ثانوي</option></select></label>
-      <label>المحافظة<input name="governorate" defaultValue={editing.governorate} required /></label>
-      <label>مهنة ولي الأمر<input name="guardianOccupation" defaultValue={editing.guardianOccupation} required /></label>
-      <label>موبايل ولي الأمر<input name="guardianPhone" defaultValue={editing.guardianPhone} required /></label>
+      <label>السنة الجامعية<select name="studyYear" defaultValue={editing.studyYear}>{studyYears.map(year=><option key={year} value={year}>الفرقة {year}</option>)}</select></label>
+      <label>الكلية<input name="faculty" defaultValue={editing.faculty} required /></label>
+      <label>الجامعة<input name="university" defaultValue={editing.university} required /></label>
       <label className="publish-check"><input type="checkbox" name="active" defaultChecked={editing.active} /> الحساب نشط</label>
       <button className="save-button" type="submit">حفظ التغييرات</button>
     </form></div>}
     {managingAccess && <StudentAccessModal student={managingAccess} onClose={() => setManagingAccess(null)} />}
   </section>;
 }
+
+const studyYears = [1, 2, 3, 4, 5, 6, 7];

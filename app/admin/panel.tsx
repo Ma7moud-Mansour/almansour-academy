@@ -2,16 +2,11 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
-type Resource = "courses" | "faqs" | "testimonials";
+type Resource = "faqs" | "testimonials";
 type Item = Record<string, string | number | boolean> & { id: number };
 type Content = Record<Resource, Item[]>;
 
 const definitions: Record<Resource, { title: string; fields: { key: string; label: string; long?: boolean }[] }> = {
-  courses: { title: "الكورسات", fields: [
-    { key: "title", label: "اسم الكورس" }, { key: "tag", label: "التصنيف" },
-    { key: "description", label: "الوصف", long: true }, { key: "lessonsLabel", label: "عدد الدروس" },
-    { key: "level", label: "المستوى" }, { key: "icon", label: "الأيقونة" },
-  ] },
   testimonials: { title: "آراء الطلاب", fields: [
     { key: "studentName", label: "اسم الطالب" }, { key: "studentLevel", label: "المرحلة" },
     { key: "quote", label: "رأي الطالب", long: true },
@@ -21,7 +16,7 @@ const definitions: Record<Resource, { title: string; fields: { key: string; labe
   ] },
 };
 
-const empty: Content = { courses: [], faqs: [], testimonials: [] };
+const empty: Content = { faqs: [], testimonials: [] };
 const editableResources: Resource[] = ["testimonials", "faqs"];
 
 export default function AdminPanel() {

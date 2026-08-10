@@ -1,69 +1,77 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { getDb } from "../db";
-import { contentMonths, lectureAssignments, lectures, monthQuizzes, studentLectureAccess, studentMonthAccess } from "../db/schema";
+import { announcements, assignments, courseModules, courseReviews, courses, enrollments, lessonProgress, lessons, quizzes } from "../db/schema";
 import type { CurrentStudent } from "./student-session";
 
 export async function getStudentCatalog(student: CurrentStudent) {
   const db = getDb();
-  const months = await db.select().from(contentMonths).where(and(
-    eq(contentMonths.academicYear, student.academicYear), eq(contentMonths.published, true),
-  )).orderBy(asc(contentMonths.sortOrder), asc(contentMonths.monthNumber));
-  if (!months.length) return [];
-  const monthIds = months.map(month => month.id);
-  const [lectureRows, monthAccessRows, lectureAccessRows] = await Promise.all([
-    db.select().from(lectures).where(and(inArray(lectures.monthId, monthIds), eq(lectures.published, true))).orderBy(asc(lectures.sortOrder), asc(lectures.id)),
-    db.select({ monthId: studentMonthAccess.monthId }).from(studentMonthAccess).where(and(eq(studentMonthAccess.studentId, student.id), eq(studentMonthAccess.status, "active"), inArray(studentMonthAccess.monthId, monthIds))),
-    db.select({ lectureId: studentLectureAccess.lectureId }).from(studentLectureAccess).where(and(eq(studentLectureAccess.studentId, student.id), eq(studentLectureAccess.status, "active"))),
+  const courseRows = await db.select().from(courses).where(and(eq(courses.published, true), eq(courses.status, "published"))).orderBy(asc(courses.sortOrder), asc(courses.id));
+  if (!courseRows.length) return [];
+  const courseIds = courseRows.map((course) => course.id);
+  const [moduleRows, enrollmentRows] = await Promise.all([
+    db.select().from(courseModules).where(and(inArray(courseModules.courseId, courseIds), eq(courseModules.published, true))).orderBy(asc(courseModules.sortOrder), asc(courseModules.id)),
+    db.select().from(enrollments).where(and(eq(enrollments.studentId, student.id), inArray(enrollments.status, ["active", "completed"]), inArray(enrollments.courseId, courseIds))),
   ]);
-  const ownedMonths = new Set(monthAccessRows.map(row => row.monthId));
-  const ownedLectures = new Set(lectureAccessRows.map(row => row.lectureId));
-  return months.map(month => ({
-    ...month,
-    owned: ownedMonths.has(month.id),
-    lectures: lectureRows.filter(lecture => lecture.monthId === month.id).map(lecture => ({
-      ...lecture,
-      accessible: lecture.preview || ownedMonths.has(month.id) || ownedLectures.has(lecture.id),
-      accessReason: lecture.preview ? "preview" as const : ownedMonths.has(month.id) ? "month" as const : ownedLectures.has(lecture.id) ? "lecture" as const : null,
-    })),
-  }));
+  const moduleIds = moduleRows.map((module) => module.id);
+  const lessonRows = moduleIds.length ? await db.select().from(lessons).where(and(inArray(lessons.moduleId, moduleIds), eq(lessons.published, true))).orderBy(asc(lessons.sortOrder), asc(lessons.id)) : [];
+  const lessonIds = lessonRows.map((lesson) => lesson.id);
+  const progressRows = lessonIds.length ? await db.select().from(lessonProgress).where(and(eq(lessonProgress.studentId, student.id), inArray(lessonProgress.lessonId, lessonIds))) : [];
+  const activeCourseIds = new Set(enrollmentRows.map((row) => row.courseId));
+  const completedLessonIds = new Set(progressRows.filter((row) => row.completed).map((row) => row.lessonId));
+
+  return courseRows.map((course) => {
+    const enrolled = activeCourseIds.has(course.id);
+    const modules = moduleRows.filter((module) => module.courseId === course.id).map((module) => ({
+      ...module,
+      lessons: lessonRows.filter((lesson) => lesson.moduleId === module.id).map((lesson) => ({
+        ...lesson,
+        accessible: enrolled || lesson.preview,
+        completed: completedLessonIds.has(lesson.id),
+      })),
+    }));
+    const allLessons = modules.flatMap((module) => module.lessons);
+    const completedCount = allLessons.filter((lesson) => lesson.completed).length;
+    return { ...course, enrolled, modules, lessonCount: allLessons.length, completedCount, progressPercent: allLessons.length ? Math.round(completedCount / allLessons.length * 100) : 0 };
+  });
 }
 
-export async function getStudentMonth(student: CurrentStudent, slug: string) {
+export async function getStudentCourse(student: CurrentStudent, slug: string) {
   const catalog = await getStudentCatalog(student);
-  const month = catalog.find(item => item.slug === slug);
-  if (!month) return null;
-  if (!month.owned) return { ...month, quizzes: [] };
-  const now = new Date();
-  const rows = await getDb().select().from(monthQuizzes)
-    .where(and(eq(monthQuizzes.monthId, month.id), eq(monthQuizzes.status, "published")))
-    .orderBy(asc(monthQuizzes.sortOrder), asc(monthQuizzes.id));
-  return { ...month, quizzes: rows.filter(item =>
-    (!item.availableFrom || item.availableFrom <= now) && (!item.availableUntil || item.availableUntil >= now),
-  ) };
+  const course = catalog.find((item) => item.slug === slug);
+  if (!course) return null;
+  if (!course.enrolled) return { ...course, assignments: [], quizzes: [], announcements: [], ownReview: null };
+  const now = new Date(), db = getDb();
+  const [assignmentRows, quizRows, announcementRows, reviewRows] = await Promise.all([
+    db.select().from(assignments).where(and(eq(assignments.courseId, course.id), eq(assignments.status, "published"))).orderBy(asc(assignments.sortOrder), asc(assignments.id)),
+    db.select().from(quizzes).where(and(eq(quizzes.courseId, course.id), eq(quizzes.status, "published"))).orderBy(asc(quizzes.sortOrder), asc(quizzes.id)),
+    db.select({id:announcements.id,title:announcements.title,body:announcements.body,publishedAt:announcements.publishedAt}).from(announcements).where(and(eq(announcements.published,true),or(isNull(announcements.courseId),eq(announcements.courseId,course.id)))).orderBy(desc(announcements.publishedAt),desc(announcements.id)),
+    db.select({rating:courseReviews.rating,comment:courseReviews.comment,status:courseReviews.status}).from(courseReviews).where(and(eq(courseReviews.courseId,course.id),eq(courseReviews.studentId,student.id))).limit(1),
+  ]);
+  return { ...course, assignments: assignmentRows.filter((item) => inWindow(item, now)), quizzes: quizRows.filter((item) => inWindow(item, now)), announcements:announcementRows, ownReview:reviewRows[0]??null };
 }
 
-export async function getStudentLecture(student: CurrentStudent, monthSlug: string, lectureSlug: string) {
-  const month = await getStudentMonth(student, monthSlug);
-  if (!month) return null;
-  const lecture = month.lectures.find(item => item.slug === lectureSlug);
-  if (!lecture) return null;
-  if (!lecture.accessible) return { month, lecture, assignments: [] };
-  const now = new Date();
-  const rows = await getDb().select().from(lectureAssignments)
-    .where(and(eq(lectureAssignments.lectureId, lecture.id), eq(lectureAssignments.status, "published")))
-    .orderBy(asc(lectureAssignments.sortOrder), asc(lectureAssignments.id));
-  const assignments = rows.filter(item =>
-    (!item.availableFrom || item.availableFrom <= now) && (!item.availableUntil || item.availableUntil >= now),
-  );
-  return { month, lecture, assignments };
+export async function getStudentAnnouncements(student:CurrentStudent){
+  const db=getDb(),enrollmentRows=await db.select({courseId:enrollments.courseId}).from(enrollments).where(and(eq(enrollments.studentId,student.id),inArray(enrollments.status,["active","completed"]))),courseIds=enrollmentRows.map(row=>row.courseId);
+  const audience=courseIds.length?or(isNull(announcements.courseId),inArray(announcements.courseId,courseIds)):isNull(announcements.courseId);
+  return db.select({id:announcements.id,title:announcements.title,body:announcements.body,publishedAt:announcements.publishedAt,courseTitle:courses.title}).from(announcements).leftJoin(courses,eq(announcements.courseId,courses.id)).where(and(eq(announcements.published,true),audience)).orderBy(desc(announcements.publishedAt),desc(announcements.id)).limit(20);
 }
 
-export async function canAccessLecture(student: CurrentStudent, lectureId: number) {
-  const catalog = await getStudentCatalog(student);
-  return catalog.some(month => month.lectures.some(lecture => lecture.id === lectureId && lecture.accessible));
+export async function getStudentLesson(student: CurrentStudent, courseSlug: string, lessonSlug: string) {
+  const course = await getStudentCourse(student, courseSlug);
+  if (!course) return null;
+  const courseModule = course.modules.find((item) => item.lessons.some((lesson) => lesson.slug === lessonSlug));
+  const lesson = courseModule?.lessons.find((item) => item.slug === lessonSlug);
+  if (!courseModule || !lesson) return null;
+  const assignments = course.assignments.filter((item) => item.lessonId === lesson.id);
+  const quizzes = course.quizzes.filter((item) => item.lessonId === lesson.id);
+  return { course, module: courseModule, lesson, assignments, quizzes };
 }
 
-export async function canAccessMonth(student: CurrentStudent, monthId: number) {
-  const catalog = await getStudentCatalog(student);
-  return catalog.some(month => month.id === monthId && month.owned);
+export async function canAccessCourse(student: CurrentStudent, courseId: number) {
+  const [row] = await getDb().select({ id: enrollments.id }).from(enrollments).where(and(
+    eq(enrollments.studentId, student.id), eq(enrollments.courseId, courseId), inArray(enrollments.status, ["active", "completed"]),
+  )).limit(1);
+  return Boolean(row);
 }
+
+function inWindow(item:{availableFrom:Date|null;availableUntil:Date|null},now:Date){return (!item.availableFrom||item.availableFrom<=now)&&(!item.availableUntil||item.availableUntil>=now);}

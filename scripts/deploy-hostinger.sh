@@ -13,6 +13,7 @@ if [[ -f .env.production ]]; then
 fi
 
 npm run db:migrate
+npm run db:check
 npm run build
 
 if command -v pm2 >/dev/null 2>&1; then

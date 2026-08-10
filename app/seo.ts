@@ -1,8 +1,8 @@
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://elmansour.online").replace(/\/+$/, "");
 export const SITE_NAME = "منصة المنصور";
-export const DEFAULT_TITLE = "منصة المنصور | تعلم البرمجة والذكاء الاصطناعي";
+export const DEFAULT_TITLE = "منصة المنصور | كورسات عملية لطلاب الجامعات";
 export const DEFAULT_DESCRIPTION =
-  "تعلم البرمجة والذكاء الاصطناعي لطلاب المرحلة الثانوية مع منصة المنصور من خلال محاضرات عملية وواجبات وكويزات ومتابعة مستمرة.";
+  "طور مهاراتك مع كورسات منصة المنصور العملية لطلاب الجامعات: محاضرات منظمة، واجبات واختبارات، ومتابعة واضحة لتقدمك.";
 export const CONTACT_PHONE = "+201099602388";
 
 export function absoluteUrl(path = "/") {

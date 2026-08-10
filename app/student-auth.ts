@@ -1,22 +1,38 @@
 const encoder = new TextEncoder();
-const ITERATIONS = 210_000;
+const CURRENT_ITERATIONS = 600_000;
+const LEGACY_ITERATIONS = 210_000;
 
-export async function hashPassword(password: string, salt = randomToken(16)) {
-  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt: fromBase64Url(salt), iterations: ITERATIONS },
-    key,
-    256,
-  );
-  return { hash: toBase64Url(new Uint8Array(bits)), salt };
+export async function hashPassword(password: string, salt = randomToken(16), iterations = CURRENT_ITERATIONS) {
+  return { hash: await derivePassword(password, salt, iterations), salt };
 }
 
 export async function verifyPassword(password: string, salt: string, expectedHash: string) {
-  const { hash } = await hashPassword(password, salt);
+  const currentHash = await derivePassword(password, salt, CURRENT_ITERATIONS);
+  if (constantTimeEquals(currentHash, expectedHash)) return { valid: true, needsRehash: false };
+  const legacyHash = await derivePassword(password, salt, LEGACY_ITERATIONS);
+  const valid = constantTimeEquals(legacyHash, expectedHash);
+  return { valid, needsRehash: valid };
+}
+
+async function derivePassword(password: string, salt: string, iterations: number) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: fromBase64Url(salt), iterations },
+    key,
+    256,
+  );
+  return toBase64Url(new Uint8Array(bits));
+}
+
+function constantTimeEquals(hash: string, expectedHash: string) {
   if (hash.length !== expectedHash.length) return false;
   let difference = 0;
   for (let i = 0; i < hash.length; i += 1) difference |= hash.charCodeAt(i) ^ expectedHash.charCodeAt(i);
   return difference === 0;
+}
+
+export function secureTokenEquals(value: string, expectedValue: string) {
+  return constantTimeEquals(value, expectedValue);
 }
 
 export async function hashToken(token: string) {

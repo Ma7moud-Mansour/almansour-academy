@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-export const alt = "منصة المنصور لتعليم البرمجة والذكاء الاصطناعي";
+export const alt = "منصة المنصور لكورسات البرمجة والذكاء الاصطناعي لطلاب الجامعات";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const runtime = "nodejs";
@@ -48,7 +48,7 @@ export default async function OpenGraphImage() {
           padding: "14px 34px",
         }}
       >
-        متابعة، كويزات، واجبات، عملية محاضرات
+        وتقدم، اختبارات، واجبات، عملية كورسات
       </div>
     </div>,
     {

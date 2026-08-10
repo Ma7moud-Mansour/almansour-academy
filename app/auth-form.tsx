@@ -100,7 +100,7 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
           <Link href="/" className="back-home">← الرجوع للرئيسية</Link>
           <div className="auth-heading"><span>{signup ? "حساب جديد" : resetStep ? "استرجاع الحساب" : "تسجيل الدخول"}</span><h2>{signup ? "يلا نبدأ!" : resetStep ? "غيّر كلمة المرور" : "نورت المنصة"}</h2><p>{signup ? "اكتب بياناتك عشان تنضم لطلاب المنصور." : resetStep ? "هنأكد ملكية بريدك بكود من 6 أرقام." : "اكتب بياناتك عشان تدخل على حسابك."}</p></div>
           {!signup && resetStep === "email" ? <form onSubmit={requestPasswordReset}>
-            <label>البريد الإلكتروني<input name="email" required type="email" placeholder="name@example.com" autoComplete="email" /></label>
+            <label>البريد الإلكتروني<input name="email" required maxLength={255} type="email" placeholder="name@example.com" autoComplete="email" /></label>
             <button className="auth-submit" type="submit" disabled={loading}>{loading ? "جاري الإرسال..." : "إرسال كود الاسترجاع"}<span>←</span></button>
             <button className="auth-secondary" type="button" disabled={loading} onClick={() => { setResetStep(null); setMessage(""); setError(""); }}>الرجوع لتسجيل الدخول</button>
             {message && <p className="success-message" role="status">{message}</p>}
@@ -108,8 +108,8 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
           </form> : !signup && resetStep === "code" ? <form onSubmit={resetPassword}>
             <p>أرسلنا كود الاسترجاع إلى <b dir="ltr">{resetEmail}</b>.</p>
             <label>كود الاسترجاع<input name="code" required minLength={6} maxLength={6} pattern="[0-9]{6}" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" dir="ltr" /></label>
-            <label>كلمة المرور الجديدة<div className="password-field"><input name="password" required minLength={8} type={show ? "text" : "password"} autoComplete="new-password" placeholder="8 حروف على الأقل"/><button type="button" onClick={() => setShow(!show)}>{show ? "إخفاء" : "إظهار"}</button></div></label>
-            <label>تأكيد كلمة المرور<input name="confirmPassword" required minLength={8} type={show ? "text" : "password"} autoComplete="new-password" /></label>
+            <label>كلمة المرور الجديدة<div className="password-field"><input name="password" required minLength={10} maxLength={256} type={show ? "text" : "password"} autoComplete="new-password" placeholder="10 حروف على الأقل"/><button type="button" onClick={() => setShow(!show)}>{show ? "إخفاء" : "إظهار"}</button></div></label>
+            <label>تأكيد كلمة المرور<input name="confirmPassword" required minLength={10} maxLength={256} type={show ? "text" : "password"} autoComplete="new-password" /></label>
             <button className="auth-submit" type="submit" disabled={loading}>{loading ? "جاري التغيير..." : "تغيير كلمة المرور"}<span>←</span></button>
             <button className="auth-secondary" type="button" disabled={loading} onClick={() => { setResetStep("email"); setMessage(""); setError(""); }}>طلب كود جديد أو تغيير البريد</button>
             {message && <p className="success-message" role="status">{message}</p>}
@@ -123,14 +123,14 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
             {message && <p className="success-message full-field" role="status">{message}</p>}
             {error && <p className="error-message full-field" role="alert">{error}</p>}
           </form> : <form className={signup ? "signup-form" : ""} onSubmit={submit}>
-            {signup && <label className="full-field">الاسم بالكامل<input name="fullName" required minLength={5} type="text" placeholder="الاسم الأول واسم العائلة" autoComplete="name" /></label>}
-            <label>البريد الإلكتروني<input name="email" required type="email" placeholder="name@example.com" autoComplete="email" /></label>
+            {signup && <label className="full-field">الاسم بالكامل<input name="fullName" required minLength={5} maxLength={160} type="text" placeholder="الاسم الأول واسم العائلة" autoComplete="name" /></label>}
+            <label>البريد الإلكتروني<input name="email" required maxLength={255} type="email" placeholder="name@example.com" autoComplete="email" /></label>
             {signup && <label>رقم موبايل الطالب<input name="phone" required pattern="01[0125][0-9]{8}" inputMode="numeric" type="tel" placeholder="01xxxxxxxxx" autoComplete="tel" /></label>}
-            {signup && <label>السنة الدراسية<select name="academicYear" required defaultValue=""><option value="" disabled>اختر السنة</option><option value="first">أولى ثانوي</option><option value="second">تانية ثانوي</option></select></label>}
-            {signup && <label>المحافظة<select name="governorate" required defaultValue=""><option value="" disabled>اختر المحافظة</option>{governorates.map((governorate) => <option key={governorate}>{governorate}</option>)}</select></label>}
-            {signup && <label>مهنة ولي الأمر<input name="guardianOccupation" required minLength={2} type="text" placeholder="مثال: مهندس" /></label>}
-            {signup && <label>رقم موبايل ولي الأمر<input name="guardianPhone" required pattern="01[0125][0-9]{8}" inputMode="numeric" type="tel" placeholder="01xxxxxxxxx" /></label>}
-            <label className={signup ? "full-field" : ""}>كلمة المرور<div className="password-field"><input name="password" required minLength={8} type={show ? "text" : "password"} placeholder="8 حروف على الأقل" autoComplete={signup ? "new-password" : "current-password"}/><button type="button" onClick={() => setShow(!show)}>{show ? "إخفاء" : "إظهار"}</button></div></label>
+            {signup && <label>السنة الجامعية<select name="studyYear" required defaultValue=""><option value="" disabled>اختر السنة الجامعية</option>{studyYears.map(year=><option value={year} key={year}>الفرقة {year}</option>)}</select></label>}
+            {signup && <label>اسم الكلية<input name="faculty" required minLength={2} maxLength={180} type="text" placeholder="مثال: كلية الهندسة" autoComplete="organization-title" /></label>}
+            {signup && <label className="full-field">اسم الجامعة<input name="university" required minLength={2} maxLength={180} type="text" placeholder="مثال: جامعة القاهرة" autoComplete="organization" list="universities" /></label>}
+            {signup && <datalist id="universities">{universities.map(university=><option value={university} key={university}/>)}</datalist>}
+            <label className={signup ? "full-field" : ""}>كلمة المرور<div className="password-field"><input name="password" required minLength={signup ? 10 : 1} maxLength={256} type={show ? "text" : "password"} placeholder={signup ? "10 حروف على الأقل" : "كلمة المرور"} autoComplete={signup ? "new-password" : "current-password"}/><button type="button" onClick={() => setShow(!show)}>{show ? "إخفاء" : "إظهار"}</button></div></label>
             {!signup && <div className="form-options"><label><input type="checkbox"/> تذكرني</label><button type="button" onClick={() => { setResetStep("email"); setMessage(""); setError(""); }}>نسيت كلمة المرور؟</button></div>}
             <button className="auth-submit full-field" type="submit" disabled={loading}>{loading ? "جاري الحفظ..." : signup ? "إنشاء حساب" : "تسجيل الدخول"}<span>←</span></button>
             {message && <p className="success-message" role="status">{message}</p>}
@@ -144,9 +144,10 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
   );
 }
 
-const governorates = [
-  "القاهرة", "الجيزة", "الإسكندرية", "الدقهلية", "البحر الأحمر", "البحيرة", "الفيوم", "الغربية",
-  "الإسماعيلية", "المنوفية", "المنيا", "القليوبية", "الوادي الجديد", "السويس", "أسوان", "أسيوط",
-  "بني سويف", "بورسعيد", "دمياط", "الشرقية", "جنوب سيناء", "كفر الشيخ", "مطروح", "الأقصر",
-  "قنا", "شمال سيناء", "سوهاج",
+const studyYears = [1, 2, 3, 4, 5, 6, 7];
+const universities = [
+  "جامعة القاهرة", "جامعة عين شمس", "جامعة الإسكندرية", "جامعة المنصورة", "جامعة حلوان",
+  "جامعة الزقازيق", "جامعة طنطا", "جامعة بنها", "جامعة المنوفية", "جامعة كفر الشيخ",
+  "جامعة أسيوط", "جامعة سوهاج", "جامعة المنيا", "جامعة بني سويف", "جامعة الفيوم",
+  "جامعة قناة السويس", "جامعة بورسعيد", "جامعة دمياط", "جامعة جنوب الوادي", "جامعة الأزهر",
 ];

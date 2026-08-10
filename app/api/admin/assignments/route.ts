@@ -1,9 +1,11 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import {
-  lectureAssignmentOptions, lectureAssignmentQuestions, lectureAssignments,
+  assignmentOptions, assignmentQuestions, assignments, courseModules, courses, lessons,
 } from "../../../../db/schema";
 import { requireApiAdmin } from "../../../admin-auth";
+import { canManageAssignment, canManageAssignmentQuestion, canManageCourse, instructorCourseIds } from "../../../admin-course-access";
+import type { CourseManager } from "../../../admin-course-access";
 import { writeAudit } from "../../../audit";
 
 export const dynamic = "force-dynamic";
@@ -13,52 +15,57 @@ type Payload = Record<string, unknown> & { resource?: "assignment" | "question";
 type OptionInput = { text?: unknown; correct?: unknown };
 
 export async function GET() {
-  const auth = await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);
+  const auth = await requireApiAdmin(["super_admin", "admin", "instructor", "content_editor"]);
   if (auth instanceof Response) return auth;
   const db = getDb();
-  const [assignments, questions, options] = await Promise.all([
-    db.select().from(lectureAssignments).orderBy(asc(lectureAssignments.lectureId), asc(lectureAssignments.sortOrder), asc(lectureAssignments.id)),
-    db.select().from(lectureAssignmentQuestions).orderBy(asc(lectureAssignmentQuestions.assignmentId), asc(lectureAssignmentQuestions.sortOrder), asc(lectureAssignmentQuestions.id)),
-    db.select().from(lectureAssignmentOptions).orderBy(asc(lectureAssignmentOptions.questionId), asc(lectureAssignmentOptions.sortOrder), asc(lectureAssignmentOptions.id)),
+  const [allRows, allQuestions, options] = await Promise.all([
+    db.select().from(assignments).orderBy(asc(assignments.courseId), asc(assignments.sortOrder), asc(assignments.id)),
+    db.select().from(assignmentQuestions).orderBy(asc(assignmentQuestions.assignmentId), asc(assignmentQuestions.sortOrder), asc(assignmentQuestions.id)),
+    db.select().from(assignmentOptions).orderBy(asc(assignmentOptions.questionId), asc(assignmentOptions.sortOrder), asc(assignmentOptions.id)),
   ]);
-  return Response.json({ assignments, questions, options });
+  const courseIds=await instructorCourseIds(auth),rows=courseIds?allRows.filter(row=>courseIds.includes(row.courseId)):allRows;
+  const assignmentIds=new Set(rows.map(row=>row.id)),questions=allQuestions.filter(question=>assignmentIds.has(question.assignmentId));
+  const questionIds=new Set(questions.map(question=>question.id));
+  return Response.json({ assignments: rows, questions, options:options.filter(option=>questionIds.has(option.questionId)) });
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);
+  const auth = await requireApiAdmin(["super_admin", "admin", "instructor", "content_editor"]);
   if (auth instanceof Response) return auth;
   try {
     const body = await request.json() as Payload;
     const db = getDb();
     if (body.resource === "assignment") {
-      const lectureId = positiveInt(body.lectureId);
-      if (!lectureId || !text(body.title) || !text(body.description)) return invalid();
-      if (status(body.status) === "published") return Response.json({ error: "أضف سؤالًا واحدًا على الأقل قبل النشر" }, { status: 400 });
-      const [item] = await db.insert(lectureAssignments).values(assignmentValues(body, lectureId)).returning();
-      await writeAudit(auth.id,"create","assignment",item.id,{lectureId});
+      const target = await validTarget(body,auth);
+      if (!target || !text(body.title) || !text(body.description)) return invalid();
+      if (state(body.status) === "published") return Response.json({ error: "أضف سؤالًا واحدًا على الأقل قبل النشر" }, { status: 400 });
+      const [item] = await db.insert(assignments).values({ ...assignmentValues(body), ...target }).returning();
+      await writeAudit(auth.id, "create", "assignment", item.id, target);
       return Response.json({ item }, { status: 201 });
     }
     if (body.resource === "question") {
       const assignmentId = positiveInt(body.assignmentId);
       const parsed = questionValues(body);
       if (!assignmentId || !parsed) return invalid();
-      const item = await db.transaction(async tx => {
-        const [question] = await tx.insert(lectureAssignmentQuestions).values({ assignmentId, ...parsed.question }).returning();
-        if (parsed.options.length) await tx.insert(lectureAssignmentOptions).values(parsed.options.map((option, sortOrder) => ({ questionId: question.id, ...option, sortOrder })));
+      const [parent] = await db.select({ id: assignments.id }).from(assignments).where(eq(assignments.id, assignmentId)).limit(1);
+      if (!parent || !await canManageAssignment(auth,assignmentId)) return forbidden();
+      const item = await db.transaction(async (tx) => {
+        const [question] = await tx.insert(assignmentQuestions).values({ assignmentId, ...parsed.question }).returning();
+        if (parsed.options.length) await tx.insert(assignmentOptions).values(parsed.options.map((option, sortOrder) => ({ questionId: question.id, ...option, sortOrder })));
         return question;
       });
-      await writeAudit(auth.id,"create","assignment_question",item.id,{assignmentId});
+      await writeAudit(auth.id, "create", "assignment_question", item.id, { assignmentId });
       return Response.json({ item }, { status: 201 });
     }
     return invalid();
   } catch (cause) {
     console.error("Admin assignment create failed", cause);
-    return serverError();
+    return serverError(cause);
   }
 }
 
 export async function PUT(request: Request) {
-  const auth = await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);
+  const auth = await requireApiAdmin(["super_admin", "admin", "instructor", "content_editor"]);
   if (auth instanceof Response) return auth;
   try {
     const body = await request.json() as Payload;
@@ -66,87 +73,95 @@ export async function PUT(request: Request) {
     if (!id) return invalid();
     const db = getDb();
     if (body.resource === "assignment") {
-      const lectureId = positiveInt(body.lectureId);
-      if (!lectureId || !text(body.title) || !text(body.description)) return invalid();
-      if (status(body.status) === "published") {
-        const [question] = await db.select({ id: lectureAssignmentQuestions.id }).from(lectureAssignmentQuestions).where(eq(lectureAssignmentQuestions.assignmentId, id)).limit(1);
+      if(!await canManageAssignment(auth,id))return forbidden();
+      const target = await validTarget(body,auth);
+      if (!target || !text(body.title) || !text(body.description)) return invalid();
+      if (state(body.status) === "published") {
+        const [question] = await db.select({ id: assignmentQuestions.id }).from(assignmentQuestions).where(eq(assignmentQuestions.assignmentId, id)).limit(1);
         if (!question) return Response.json({ error: "أضف سؤالًا واحدًا على الأقل قبل النشر" }, { status: 400 });
       }
-      await db.update(lectureAssignments).set({ ...assignmentValues(body, lectureId), updatedAt: new Date() }).where(eq(lectureAssignments.id, id));
-      await writeAudit(auth.id,"update","assignment",id,{lectureId,status:status(body.status)});
+      await db.update(assignments).set({ ...assignmentValues(body), ...target, updatedAt: new Date() }).where(eq(assignments.id, id));
+      await writeAudit(auth.id, "update", "assignment", id, { ...target, status: state(body.status) });
       return Response.json({ ok: true });
     }
     if (body.resource === "question") {
+      if(!await canManageAssignmentQuestion(auth,id))return forbidden();
       const parsed = questionValues(body);
       if (!parsed) return invalid();
-      await db.transaction(async tx => {
-        await tx.update(lectureAssignmentQuestions).set({ ...parsed.question, updatedAt: new Date() }).where(eq(lectureAssignmentQuestions.id, id));
-        await tx.delete(lectureAssignmentOptions).where(eq(lectureAssignmentOptions.questionId, id));
-        if (parsed.options.length) await tx.insert(lectureAssignmentOptions).values(parsed.options.map((option, sortOrder) => ({ questionId: id, ...option, sortOrder })));
+      await db.transaction(async (tx) => {
+        await tx.update(assignmentQuestions).set({ ...parsed.question, updatedAt: new Date() }).where(eq(assignmentQuestions.id, id));
+        await tx.delete(assignmentOptions).where(eq(assignmentOptions.questionId, id));
+        if (parsed.options.length) await tx.insert(assignmentOptions).values(parsed.options.map((option, sortOrder) => ({ questionId: id, ...option, sortOrder })));
       });
-      await writeAudit(auth.id,"update","assignment_question",id);
+      await writeAudit(auth.id, "update", "assignment_question", id);
       return Response.json({ ok: true });
     }
     return invalid();
   } catch (cause) {
     console.error("Admin assignment update failed", cause);
-    return serverError();
+    return serverError(cause);
   }
 }
 
 export async function DELETE(request: Request) {
-  const auth = await requireApiAdmin(["super_admin","admin","instructor","content_editor"]);
+  const auth = await requireApiAdmin(["super_admin", "admin", "instructor", "content_editor"]);
   if (auth instanceof Response) return auth;
   try {
     const body = await request.json() as Payload;
     const id = positiveInt(body.id);
     if (!id) return invalid();
     const db = getDb();
-    if (body.resource === "assignment") await db.delete(lectureAssignments).where(eq(lectureAssignments.id, id));
-    else if (body.resource === "question") await db.delete(lectureAssignmentQuestions).where(eq(lectureAssignmentQuestions.id, id));
+    if (body.resource === "assignment") {if(!await canManageAssignment(auth,id))return forbidden();await db.delete(assignments).where(eq(assignments.id, id));}
+    else if (body.resource === "question") {if(!await canManageAssignmentQuestion(auth,id))return forbidden();await db.delete(assignmentQuestions).where(eq(assignmentQuestions.id, id));}
     else return invalid();
-    await writeAudit(auth.id,"delete",body.resource,id);
+    await writeAudit(auth.id, "delete", body.resource, id);
     return Response.json({ ok: true });
   } catch (cause) {
     console.error("Admin assignment delete failed", cause);
-    return serverError();
+    return serverError(cause);
   }
 }
 
-function assignmentValues(body: Payload, lectureId: number) {
-  const from = date(body.availableFrom);
-  const until = date(body.availableUntil);
-  if (from && until && until <= from) throw new Error("INVALID_DATES");
+async function validTarget(body: Payload,auth:CourseManager) {
+  const courseId = positiveInt(body.courseId), requestedModuleId = positiveInt(body.moduleId), lessonId = positiveInt(body.lessonId);
+  if (!courseId) return null;
+  if(!await canManageCourse(auth,courseId))return null;
+  const db = getDb();
+  const [course] = await db.select({ id: courses.id }).from(courses).where(eq(courses.id, courseId)).limit(1);
+  if (!course) return null;
+  if (lessonId) {
+    const [lesson] = await db.select({ id: lessons.id, moduleId: lessons.moduleId }).from(lessons)
+      .innerJoin(courseModules, eq(lessons.moduleId, courseModules.id))
+      .where(and(eq(lessons.id, lessonId), eq(courseModules.courseId, courseId))).limit(1);
+    return lesson ? { courseId, moduleId: lesson.moduleId, lessonId } : null;
+  }
+  if (requestedModuleId) {
+    const [module] = await db.select({ id: courseModules.id }).from(courseModules).where(and(eq(courseModules.id, requestedModuleId), eq(courseModules.courseId, courseId))).limit(1);
+    return module ? { courseId, moduleId: requestedModuleId, lessonId: null } : null;
+  }
+  return { courseId, moduleId: null, lessonId: null };
+}
+
+function assignmentValues(body: Payload) {
+  const availableFrom = date(body.availableFrom), availableUntil = date(body.availableUntil);
+  if (availableFrom && availableUntil && availableUntil <= availableFrom) throw new Error("INVALID_DATES");
   return {
-    lectureId,
-    title: text(body.title),
-    description: text(body.description),
-    instructions: nullableText(body.instructions),
-    durationMinutes: optionalPositiveInt(body.durationMinutes),
-    maxAttempts: positiveInt(body.maxAttempts) || 1,
-    passingScore: percentage(body.passingScore),
-    availableFrom: from,
-    availableUntil: until,
-    status: status(body.status),
-    sortOrder: integer(body.sortOrder),
+    title: text(body.title), description: text(body.description), instructions: nullableText(body.instructions),
+    durationMinutes: optionalPositiveInt(body.durationMinutes), maxAttempts: positiveInt(body.maxAttempts) || 1,
+    passingScore: percentage(body.passingScore), availableFrom, availableUntil, status: state(body.status), sortOrder: integer(body.sortOrder),
   };
 }
 
 function questionValues(body: Payload) {
-  const type = questionType(body.type);
-  const question = text(body.question);
-  const points = positiveNumber(body.points);
+  const type = questionType(body.type), question = text(body.question), points = positiveNumber(body.points);
   if (!type || !question || !points) return null;
   const rawOptions = Array.isArray(body.options) ? body.options as OptionInput[] : [];
-  const options = rawOptions.map(option => ({ optionText: text(option.text), correct: option.correct === true })).filter(option => option.optionText);
+  const options = rawOptions.map((option) => ({ optionText: text(option.text), correct: option.correct === true })).filter((option) => option.optionText);
   if (type !== "short_answer") {
-    if (options.length < 2 || !options.some(option => option.correct)) return null;
-    if ((type === "single_choice" || type === "true_false") && options.filter(option => option.correct).length !== 1) return null;
+    if (options.length < 2 || !options.some((option) => option.correct)) return null;
+    if ((type === "single_choice" || type === "true_false") && options.filter((option) => option.correct).length !== 1) return null;
   }
-  return {
-    question: { type, question, explanation: nullableText(body.explanation), points, sortOrder: integer(body.sortOrder) },
-    options: type === "short_answer" ? [] : options,
-  };
+  return { question: { type, question, explanation: nullableText(body.explanation), points, sortOrder: integer(body.sortOrder) }, options: type === "short_answer" ? [] : options };
 }
 
 function text(value: unknown) { return typeof value === "string" ? value.trim() : ""; }
@@ -157,7 +172,8 @@ function optionalPositiveInt(value: unknown) { return text(value) ? positiveInt(
 function positiveNumber(value: unknown) { const parsed = Number(value); return Number.isFinite(parsed) && parsed > 0 ? parsed : 0; }
 function percentage(value: unknown) { const parsed = Number(value); return Number.isFinite(parsed) ? Math.min(100, Math.max(0, parsed)) : 50; }
 function date(value: unknown) { const raw = text(value); if (!raw) return null; const parsed = new Date(raw); return Number.isNaN(parsed.valueOf()) ? null : parsed; }
-function status(value: unknown): "draft" | "published" | "closed" { return value === "published" || value === "closed" ? value : "draft"; }
+function state(value: unknown): "draft" | "published" | "closed" { return value === "published" || value === "closed" ? value : "draft"; }
 function questionType(value: unknown): QuestionType | null { return value === "single_choice" || value === "multiple_choice" || value === "true_false" || value === "short_answer" ? value : null; }
 function invalid() { return Response.json({ error: "البيانات غير مكتملة أو اختيارات السؤال غير صحيحة" }, { status: 400 }); }
-function serverError() { return Response.json({ error: "تعذر حفظ الواجب الآن" }, { status: 500 }); }
+function forbidden(){return Response.json({error:"لا يمكنك تعديل تقييم تابع لكورس غير مسند إليك"},{status:403});}
+function serverError(cause: unknown) { return Response.json({ error: cause instanceof Error && cause.message === "INVALID_DATES" ? "تاريخ النهاية يجب أن يكون بعد تاريخ البداية" : "تعذر حفظ الواجب الآن" }, { status: cause instanceof Error && cause.message === "INVALID_DATES" ? 400 : 500 }); }

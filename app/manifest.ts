@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "منصة المنصور لتعليم البرمجة",
     short_name: "المنصور",
-    description: "تعليم البرمجة والذكاء الاصطناعي لطلاب المرحلة الثانوية.",
+    description: "كورسات عملية لطلاب الجامعات مع واجبات واختبارات ومتابعة للتقدم.",
     start_url: "/",
     display: "standalone",
     background_color: "#ffffff",

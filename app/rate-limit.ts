@@ -10,5 +10,5 @@ export function enforceRateLimit(request:Request,scope:string,identifier:string,
   }
   current.count+=1;return null;
 }
-export function clientIp(request:Request){return request.headers.get("cf-connecting-ip")?.trim()||request.headers.get("x-real-ip")?.trim()||request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";}
+export function clientIp(request:Request){if(process.env.TRUST_PROXY?.toLowerCase()!=="true")return"untrusted-proxy";return request.headers.get("cf-connecting-ip")?.trim()||request.headers.get("x-real-ip")?.trim()||request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";}
 function cleanup(now:number){if(buckets.size<2000)return;for(const [key,bucket] of buckets)if(bucket.resetAt<=now)buckets.delete(key);}
