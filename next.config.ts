@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   async redirects(){return [
     {source:"/programs/:path*",destination:"/courses",permanent:true},
     {source:"/months/:path*",destination:"/dashboard",permanent:false},
@@ -16,7 +17,7 @@ const nextConfig: NextConfig = {
       {key:"Permissions-Policy",value:"camera=(), microphone=(), geolocation=(), payment=()"},
     ]},
     {source:"/api/:path*",headers:[privateRobots]},
-    {source:"/admin/:path*",headers:[privateRobots]},
+    {source:"/control/:path*",headers:[privateRobots]},
     {source:"/dashboard",headers:[privateRobots]},
     {source:"/results",headers:[privateRobots]},
     {source:"/learn/:path*",headers:[privateRobots]},

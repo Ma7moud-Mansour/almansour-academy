@@ -9,5 +9,5 @@ export async function POST() {
   const token = cookieStore.get("admin_session")?.value;
   if (token) await getDb().delete(adminSessions).where(eq(adminSessions.tokenHash, await hashToken(token)));
   cookieStore.delete("admin_session");
-  return new Response(null, { status: 303, headers: { Location: "/admin/login" } });
+  return new Response(null, { status: 303, headers: { Location: "/control/login" } });
 }

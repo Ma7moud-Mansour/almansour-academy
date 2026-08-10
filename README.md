@@ -13,7 +13,7 @@ npm run db:migrate
 npm run dev
 ```
 
-اضبط `DATABASE_URL` و`DATABASE_SSL` وبيانات `ADMIN_BOOTSTRAP_*` قبل التشغيل. أول دخول ناجح إلى `/admin/login` ينشئ حساب `super_admin` فقط إذا كانت قاعدة البيانات لا تحتوي على أي حساب إدارة.
+اضبط `DATABASE_URL` و`DATABASE_SSL` وبيانات `ADMIN_BOOTSTRAP_*` قبل التشغيل. أول دخول ناجح إلى `/control/login` ينشئ حساب `super_admin` فقط إذا كانت قاعدة البيانات لا تحتوي على أي حساب إدارة. مسار `/admin` القديم غير متاح ولا يحوّل إلى لوحة التحكم الجديدة.
 
 ## متغيرات الإنتاج الأساسية
 

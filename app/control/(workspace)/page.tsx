@@ -1,0 +1,143 @@
+import Link from "next/link";
+import { and, count, countDistinct, desc, eq } from "drizzle-orm";
+import { getDb } from "../../../db";
+import {
+  admins,
+  assignments,
+  assignmentAttempts,
+  auditLogs,
+  courseReviews,
+  courses,
+  enrollments,
+  quizzes,
+  quizAttempts,
+  students,
+} from "../../../db/schema";
+import { requireControlAdmin } from "../control-access";
+import ControlPageHeader from "../page-header";
+
+export const dynamic = "force-dynamic";
+
+export default async function ControlDashboardPage() {
+  const admin = await requireControlAdmin();
+  const db = getDb();
+  const courseScope = admin.role === "instructor" ? eq(courses.instructorId, admin.id) : undefined;
+  const managesPlatform = admin.role === "super_admin" || admin.role === "admin";
+  const moderatesContent = managesPlatform || admin.role === "content_editor";
+
+  const [
+    courseRows,
+    publishedRows,
+    studentRows,
+    enrollmentRows,
+    assignmentRows,
+    quizRows,
+    pendingAssignmentRows,
+    pendingQuizRows,
+    reviewRows,
+    activity,
+  ] = await Promise.all([
+    db.select({ value: count() }).from(courses).where(courseScope),
+    db.select({ value: count() }).from(courses).where(and(courseScope, eq(courses.published, true))),
+    managesPlatform
+      ? db.select({ value: count() }).from(students)
+      : db.select({ value: countDistinct(enrollments.studentId) }).from(enrollments).innerJoin(courses, eq(enrollments.courseId, courses.id)).where(and(courseScope, eq(enrollments.status, "active"))),
+    db.select({ value: count() }).from(enrollments).innerJoin(courses, eq(enrollments.courseId, courses.id)).where(and(courseScope, eq(enrollments.status, "active"))),
+    db.select({ value: count() }).from(assignments).innerJoin(courses, eq(assignments.courseId, courses.id)).where(courseScope),
+    db.select({ value: count() }).from(quizzes).innerJoin(courses, eq(quizzes.courseId, courses.id)).where(courseScope),
+    db.select({ value: count() }).from(assignmentAttempts)
+      .innerJoin(assignments, eq(assignmentAttempts.assignmentId, assignments.id))
+      .innerJoin(courses, eq(assignments.courseId, courses.id))
+      .where(and(courseScope, eq(assignmentAttempts.status, "submitted"))),
+    db.select({ value: count() }).from(quizAttempts)
+      .innerJoin(quizzes, eq(quizAttempts.quizId, quizzes.id))
+      .innerJoin(courses, eq(quizzes.courseId, courses.id))
+      .where(and(courseScope, eq(quizAttempts.status, "submitted"))),
+    moderatesContent
+      ? db.select({ value: count() }).from(courseReviews).where(eq(courseReviews.status, "pending"))
+      : Promise.resolve([{ value: 0 }]),
+    managesPlatform
+      ? db.select({
+        id: auditLogs.id,
+        action: auditLogs.action,
+        entityType: auditLogs.entityType,
+        createdAt: auditLogs.createdAt,
+        adminName: admins.fullName,
+      }).from(auditLogs).leftJoin(admins, eq(auditLogs.adminId, admins.id)).orderBy(desc(auditLogs.createdAt)).limit(6)
+      : Promise.resolve([]),
+  ]);
+
+  const number = (rows: { value: number }[]) => Number(rows[0]?.value ?? 0);
+  const courseCount = number(courseRows);
+  const pendingGrading = number(pendingAssignmentRows) + number(pendingQuizRows);
+  const assessmentCount = number(assignmentRows) + number(quizRows);
+  const stats = [
+    { label: "إجمالي الكورسات", value: courseCount, detail: `${number(publishedRows)} منشور`, tone: "navy" },
+    { label: managesPlatform ? "الطلاب المسجلون" : "طلاب كورساتك", value: number(studentRows), detail: "حساب موثق", tone: "blue" },
+    { label: "الاشتراكات النشطة", value: number(enrollmentRows), detail: "صلاحية وصول", tone: "green" },
+    { label: "التقييمات التعليمية", value: assessmentCount, detail: `${number(assignmentRows)} واجب · ${number(quizRows)} اختبار`, tone: "purple" },
+    { label: "بانتظار التصحيح", value: pendingGrading, detail: pendingGrading ? "تحتاج مراجعتك" : "كل المحاولات مكتملة", tone: "orange" },
+    ...(moderatesContent ? [{ label: "تقييمات للمراجعة", value: number(reviewRows), detail: "قبل النشر على الموقع", tone: "rose" }] : []),
+  ];
+  const quickLinks = getQuickLinks(admin.role);
+
+  return <>
+    <ControlPageHeader
+      eyebrow="مركز القيادة"
+      title={`أهلًا، ${admin.fullName.split(/\s+/)[0]}`}
+      description="تابع حالة المنصة وانتقل مباشرة إلى المهمة التي تريد تنفيذها."
+      actions={<Link className="control-primary-action" href="/control/courses">إدارة الكورسات</Link>}
+    />
+
+    <section className="control-stat-grid" aria-label="ملخص المنصة">
+      {stats.map((stat) => <article key={stat.label} className={`control-stat-card ${stat.tone}`}>
+        <div><span>{stat.label}</span><strong>{stat.value.toLocaleString("ar-EG")}</strong><small>{stat.detail}</small></div>
+        <i aria-hidden="true" />
+      </article>)}
+    </section>
+
+    <section className="control-dashboard-grid">
+      <article className="control-dashboard-card quick-actions-card">
+        <header><div><span>اختصارات</span><h2>ابدأ مهمة جديدة</h2></div></header>
+        <div className="control-quick-grid">
+          {quickLinks.map((item) => <Link href={item.href} key={item.href}>
+            <span>{item.mark}</span><div><b>{item.title}</b><small>{item.description}</small></div><i>←</i>
+          </Link>)}
+        </div>
+      </article>
+
+      <article className="control-dashboard-card activity-card">
+        <header><div><span>{managesPlatform ? "المتابعة" : "مساحة عملك"}</span><h2>{managesPlatform ? "آخر العمليات" : "ملخص الصلاحيات"}</h2></div>{managesPlatform && <Link href="/control/audit">عرض الكل</Link>}</header>
+        {managesPlatform ? <div className="control-activity-list">
+          {activity.map((item) => <div key={item.id}><i /><div><b>{actionLabel(item.action)} {entityLabel(item.entityType)}</b><small>{item.adminName || "حساب محذوف"} · {formatDate(item.createdAt)}</small></div></div>)}
+          {!activity.length && <div className="control-empty-state"><span>✓</span><b>لا توجد عمليات مسجلة بعد</b><small>ستظهر هنا التغييرات الإدارية الجديدة.</small></div>}
+        </div> : <div className="control-role-summary">
+          <span>✓</span><h3>حسابك جاهز للعمل</h3><p>تظهر لك الأقسام التي يسمح بها دورك فقط، وتُطبق الصلاحيات مرة أخرى داخل كل طلب إلى الخادم.</p>
+        </div>}
+      </article>
+    </section>
+  </>;
+}
+
+function getQuickLinks(role: string) {
+  const links = [
+    { href: "/control/courses", mark: "ك", title: "الكورسات", description: "إضافة كورس أو محاضرة" },
+    { href: "/control/assignments", mark: "و", title: "واجب جديد", description: "إنشاء أسئلة وموعد نشر" },
+    { href: "/control/quizzes", mark: "خ", title: "اختبار جديد", description: "تحديد الوقت والمحاولات" },
+    { href: "/control/announcements", mark: "إ", title: "إعلان", description: "التواصل مع الطلاب" },
+  ];
+  if (["super_admin", "admin"].includes(role)) links.splice(1, 0, { href: "/control/students", mark: "ط", title: "الطلاب", description: "الوصول والاشتراكات" });
+  return links;
+}
+
+function actionLabel(action: string) {
+  return ({ create: "إضافة", update: "تعديل", delete: "حذف", grant: "منح", revoke: "سحب", grade: "تصحيح" } as Record<string, string>)[action] ?? action;
+}
+
+function entityLabel(entity: string) {
+  return ({ course: "كورس", student: "طالب", enrollment: "اشتراك", assignment: "واجب", quiz: "اختبار", admin: "حساب إدارة", announcement: "إعلان", review: "تقييم" } as Record<string, string>)[entity] ?? entity;
+}
+
+function formatDate(value: Date) {
+  return new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo" }).format(value);
+}
