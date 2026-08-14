@@ -45,7 +45,8 @@ export async function DELETE(request: Request) {
   const studentId = positiveInt(body.studentId), courseId = positiveInt(body.courseId);
   if (!studentId || !courseId) return invalid();
   const now = new Date(), db = getDb();
-  await db.update(enrollments).set({ status: "suspended", revokedAt: now, updatedAt: now }).where(and(eq(enrollments.studentId, studentId), eq(enrollments.courseId, courseId)));
+  const [updated] = await db.update(enrollments).set({ status: "suspended", revokedAt: now, updatedAt: now }).where(and(eq(enrollments.studentId, studentId), eq(enrollments.courseId, courseId))).returning({ id: enrollments.id });
+  if (!updated) return Response.json({ error: "لا توجد صلاحية لهذا الطالب على الكورس" }, { status: 404 });
   await db.insert(auditLogs).values({ adminId: auth.id, action: "revoke_student_access", entityType: "course", entityId: String(courseId), metadata: { studentId } });
   return Response.json({ ok: true });
 }

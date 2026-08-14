@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { and, count, countDistinct, desc, eq } from "drizzle-orm";
+import { and, count, countDistinct, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "../../../db";
 import {
   admins,
@@ -41,8 +41,8 @@ export default async function ControlDashboardPage() {
     db.select({ value: count() }).from(courses).where(and(courseScope, eq(courses.published, true))),
     managesPlatform
       ? db.select({ value: count() }).from(students)
-      : db.select({ value: countDistinct(enrollments.studentId) }).from(enrollments).innerJoin(courses, eq(enrollments.courseId, courses.id)).where(and(courseScope, eq(enrollments.status, "active"))),
-    db.select({ value: count() }).from(enrollments).innerJoin(courses, eq(enrollments.courseId, courses.id)).where(and(courseScope, eq(enrollments.status, "active"))),
+      : db.select({ value: countDistinct(enrollments.studentId) }).from(enrollments).innerJoin(courses, eq(enrollments.courseId, courses.id)).where(and(courseScope, inArray(enrollments.status, ["active", "completed"]))),
+    db.select({ value: count() }).from(enrollments).innerJoin(courses, eq(enrollments.courseId, courses.id)).where(and(courseScope, inArray(enrollments.status, ["active", "completed"]))),
     db.select({ value: count() }).from(assignments).innerJoin(courses, eq(assignments.courseId, courses.id)).where(courseScope),
     db.select({ value: count() }).from(quizzes).innerJoin(courses, eq(quizzes.courseId, courses.id)).where(courseScope),
     db.select({ value: count() }).from(assignmentAttempts)
