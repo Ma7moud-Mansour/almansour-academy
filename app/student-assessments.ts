@@ -23,8 +23,10 @@ export async function loadStudentAssessment(kind:AssessmentKind,id:number,studen
   const showReview=kind==="assignment"||("showAnswersAfterSubmit" in refreshed.assessment&&refreshed.assessment.showAnswersAfterSubmit);
   const history=await buildHistory(kind,refreshed,showReview);
   return {
+    loadedAt:Date.now(),
     assessment:refreshed.assessment,
     attemptsUsed:refreshed.attempts.length,
+    questionCount:questionRows.length,
     activeAttempt:active?{id:active.id,attemptNumber:active.attemptNumber,startedAt:active.startedAt,expiresAt:expiresAt(active.startedAt,refreshed.assessment.durationMinutes)}:null,
     questions:active?ordered.map(question=>({
       id:question.id,type:question.type,question:question.question,points:question.points,
