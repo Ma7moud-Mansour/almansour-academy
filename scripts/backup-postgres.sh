@@ -9,6 +9,7 @@ chmod 700 -- "$BACKUP_DIR"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 target="$BACKUP_DIR/almansour-$stamp.dump"
 pg_dump --format=custom --no-owner --no-acl --file="$target" "$DATABASE_URL"
+pg_restore --list "$target" >/dev/null
 chmod 600 -- "$target"
 find "$BACKUP_DIR" -maxdepth 1 -type f -name 'almansour-*.dump' -mtime "+$BACKUP_RETENTION_DAYS" -delete
 echo "Backup created: $target"

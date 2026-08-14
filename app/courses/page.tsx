@@ -21,7 +21,7 @@ export default async function CoursesPage({searchParams}:{searchParams:Promise<{
     <section className="catalog-hero"><div className="container"><span>تعلم في وقتك</span><h1>اختار الكورس اللي يناسب هدفك</h1><p>كل كورس متقسم لوحدات ومحاضرات واضحة، مع واجبات واختبارات ومتابعة لتقدمك.</p><form action="/courses"><input name="q" defaultValue={query.q??""} placeholder="ابحث باسم الكورس أو المهارة" maxLength={100}/><button type="submit">بحث</button></form></div></section>
     <section className="courses-catalog container"><nav className="catalog-filters" aria-label="تصنيفات الكورسات"><Link className={!category?"active":""} href="/courses">كل الكورسات</Link>{categories.map(item=><Link className={category===item?"active":""} href={`/courses?category=${encodeURIComponent(item)}`} key={item}>{item}</Link>)}</nav>
       <div className="course-grid">{courses.map((course,index)=><CourseCard key={course.id} course={course} index={index}/>)}</div>
-      {!courses.length&&<div className="student-empty"><h2>لا توجد نتائج مطابقة</h2><p>جرّب كلمة بحث أو تصنيفًا مختلفًا.</p><Link href="/courses">عرض كل الكورسات</Link></div>}
+      {!courses.length&&<div className="student-empty">{allCourses.length?<><h2>لا توجد نتائج مطابقة</h2><p>جرّب كلمة بحث أو تصنيفًا مختلفًا.</p><Link href="/courses">عرض كل الكورسات</Link></>:<><h2>الكورسات قيد التجهيز</h2><p>نعمل حاليًا على تجهيز أول مجموعة كورسات. تواصل معنا لمعرفة مواعيد الإطلاق والحجز.</p><a href="https://wa.me/201099602388" target="_blank" rel="noopener noreferrer">تواصل عبر واتساب</a></>}</div>}
     </section><SiteFooter/></main>;
 }
 

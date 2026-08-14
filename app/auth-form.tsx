@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { EGYPTIAN_UNIVERSITIES, STUDY_YEARS } from "./student-profile";
 
 export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
   const signup = mode === "signup";
@@ -126,12 +127,12 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
             {signup && <label className="full-field">الاسم بالكامل<input name="fullName" required minLength={5} maxLength={160} type="text" placeholder="الاسم الأول واسم العائلة" autoComplete="name" /></label>}
             <label>البريد الإلكتروني<input name="email" required maxLength={255} type="email" placeholder="name@example.com" autoComplete="email" /></label>
             {signup && <label>رقم موبايل الطالب<input name="phone" required pattern="01[0125][0-9]{8}" inputMode="numeric" type="tel" placeholder="01xxxxxxxxx" autoComplete="tel" /></label>}
-            {signup && <label>السنة الجامعية<select name="studyYear" required defaultValue=""><option value="" disabled>اختر السنة الجامعية</option>{studyYears.map(year=><option value={year} key={year}>الفرقة {year}</option>)}</select></label>}
+            {signup && <label>السنة الجامعية<select name="studyYear" required defaultValue=""><option value="" disabled>اختر السنة الجامعية</option>{STUDY_YEARS.map(year=><option value={year} key={year}>الفرقة {year}</option>)}</select></label>}
             {signup && <label>اسم الكلية<input name="faculty" required minLength={2} maxLength={180} type="text" placeholder="مثال: كلية الهندسة" autoComplete="organization-title" /></label>}
             {signup && <label className="full-field">اسم الجامعة<input name="university" required minLength={2} maxLength={180} type="text" placeholder="مثال: جامعة القاهرة" autoComplete="organization" list="universities" /></label>}
-            {signup && <datalist id="universities">{universities.map(university=><option value={university} key={university}/>)}</datalist>}
+            {signup && <datalist id="universities">{EGYPTIAN_UNIVERSITIES.map(university=><option value={university} key={university}/>)}</datalist>}
             <label className={signup ? "full-field" : ""}>كلمة المرور<div className="password-field"><input name="password" required minLength={signup ? 10 : 1} maxLength={256} type={show ? "text" : "password"} placeholder={signup ? "10 حروف على الأقل" : "كلمة المرور"} autoComplete={signup ? "new-password" : "current-password"}/><button type="button" onClick={() => setShow(!show)}>{show ? "إخفاء" : "إظهار"}</button></div></label>
-            {!signup && <div className="form-options"><label><input type="checkbox"/> تذكرني</label><button type="button" onClick={() => { setResetStep("email"); setMessage(""); setError(""); }}>نسيت كلمة المرور؟</button></div>}
+            {!signup && <div className="form-options"><label><input type="checkbox" name="rememberMe"/> تذكرني على هذا الجهاز</label><button type="button" onClick={() => { setResetStep("email"); setMessage(""); setError(""); }}>نسيت كلمة المرور؟</button></div>}
             <button className="auth-submit full-field" type="submit" disabled={loading}>{loading ? "جاري الحفظ..." : signup ? "إنشاء حساب" : "تسجيل الدخول"}<span>←</span></button>
             {message && <p className="success-message" role="status">{message}</p>}
             {error && <p className="error-message" role="alert">{error}</p>}
@@ -143,11 +144,3 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
     </main>
   );
 }
-
-const studyYears = [1, 2, 3, 4, 5, 6, 7];
-const universities = [
-  "جامعة القاهرة", "جامعة عين شمس", "جامعة الإسكندرية", "جامعة المنصورة", "جامعة حلوان",
-  "جامعة الزقازيق", "جامعة طنطا", "جامعة بنها", "جامعة المنوفية", "جامعة كفر الشيخ",
-  "جامعة أسيوط", "جامعة سوهاج", "جامعة المنيا", "جامعة بني سويف", "جامعة الفيوم",
-  "جامعة قناة السويس", "جامعة بورسعيد", "جامعة دمياط", "جامعة جنوب الوادي", "جامعة الأزهر",
-];

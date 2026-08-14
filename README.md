@@ -56,7 +56,7 @@ set +a
 bash scripts/deploy-hostinger.sh
 ```
 
-السكريبت ينفّذ `git pull --ff-only` و`npm ci` ثم migrations وفحص قاعدة البيانات والبناء وإعادة تشغيل PM2. تأكد أن Nginx/CloudPanel يمرّر HTTPS إلى المنفذ المحلي ويستبدل هيدرز `X-Forwarded-For` و`X-Forwarded-Host` بقيم موثوقة.
+السكريبت ينفّذ `git pull --ff-only` و`npm ci`، ثم اختبارات الجودة والبناء، وينشئ نسخة PostgreSQL متحققًا منها قبل migrations، وبعدها يفحص قاعدة البيانات ويعيد تشغيل PM2 ويتأكد من `/api/health`. تأكد أن Nginx/CloudPanel يمرّر HTTPS إلى المنفذ المحلي ويستبدل هيدرز `X-Forwarded-For` و`X-Forwarded-Host` بقيم موثوقة.
 
 ## النسخ الاحتياطي والصيانة
 

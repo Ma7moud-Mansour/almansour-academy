@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "الإعلانات" };
 export default async function ControlAnnouncementsPage() {
   const admin = await requireControlAdmin(learningTeam);
   return <>
-    <ControlPageHeader eyebrow="التواصل" title="الإعلانات" description="انشر تنبيهًا عامًا أو إعلانًا مرتبطًا بكورس محدد وحدد وقت ظهوره للطلاب." />
+    <ControlPageHeader eyebrow="التواصل" title="الإعلانات" description="انشر تنبيهًا عامًا أو إعلانًا مرتبطًا بكورس محدد، وتحكم في ظهوره للطلاب." />
     <AnnouncementsPanel role={admin.role} />
   </>;
 }

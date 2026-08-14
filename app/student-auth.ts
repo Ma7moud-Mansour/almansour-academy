@@ -1,6 +1,8 @@
 const encoder = new TextEncoder();
 const CURRENT_ITERATIONS = 600_000;
 const LEGACY_ITERATIONS = 210_000;
+const DUMMY_PASSWORD_SALT = "AAAAAAAAAAAAAAAAAAAAAA";
+const DUMMY_PASSWORD_HASH = "PhQ9JjdQmQT6NGJ8TzLTBUUAqG5bRbxb7yASf0SfH-Y";
 
 export async function hashPassword(password: string, salt = randomToken(16), iterations = CURRENT_ITERATIONS) {
   return { hash: await derivePassword(password, salt, iterations), salt };
@@ -12,6 +14,15 @@ export async function verifyPassword(password: string, salt: string, expectedHas
   const legacyHash = await derivePassword(password, salt, LEGACY_ITERATIONS);
   const valid = constantTimeEquals(legacyHash, expectedHash);
   return { valid, needsRehash: valid };
+}
+
+export async function verifyPasswordOrDummy(password: string, credentials?: { passwordSalt: string; passwordHash: string } | null) {
+  const result = await verifyPassword(
+    password,
+    credentials?.passwordSalt ?? DUMMY_PASSWORD_SALT,
+    credentials?.passwordHash ?? DUMMY_PASSWORD_HASH,
+  );
+  return credentials ? result : { valid: false, needsRehash: false };
 }
 
 async function derivePassword(password: string, salt: string, iterations: number) {

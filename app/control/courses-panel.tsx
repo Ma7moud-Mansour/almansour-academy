@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { calculatePrice, formatEgp } from "../pricing";
+import AccessibleModal from "./accessible-modal";
 
 type Category = { id:number; name:string; slug:string; description:string|null; sortOrder:number };
 type Course = { id:number; categoryId:number|null; instructorId:number|null; tag:string; title:string; slug:string; description:string; longDescription:string|null; requirements:string|null; outcomes:string[]; thumbnailUrl:string|null; trailerUrl:string|null; level:string; language:string; pricePiasters:number; discountType:"percentage"|"fixed"|null; discountValue:number; discountStartsAt:string|null; discountEndsAt:string|null; featured:boolean; status:"draft"|"published"|"archived"; published:boolean; sortOrder:number };
@@ -63,11 +64,11 @@ export default function CoursesPanel({role}:{role:string}) {
         </div>
       </article>;
     })}{!courses.length&&<p className="empty-admin-row">ابدأ بإنشاء أول كورس.</p>}</div>
-    {editing&&<div className="admin-modal" onMouseDown={event=>event.target===event.currentTarget&&setEditing(null)}><form className="content-builder-form" onSubmit={save}>
-      <div className="modal-head"><h2>{editing.item?"تعديل":"إضافة"} {label(editing.resource)}</h2><button type="button" onClick={()=>setEditing(null)}>×</button></div>
+    {editing&&<AccessibleModal onClose={()=>setEditing(null)} labelledBy="course-editor-title"><form className="content-builder-form" onSubmit={save}>
+      <div className="modal-head"><h2 id="course-editor-title">{editing.item?"تعديل":"إضافة"} {label(editing.resource)}</h2><button type="button" onClick={()=>setEditing(null)} aria-label="إغلاق نافذة المحتوى">×</button></div>
       {editing.resource==="category"?<CategoryFields item={editing.item}/>:editing.resource==="course"?<CourseFields item={editing.item} categories={categories} instructors={instructors} instructorLocked={instructorLocked}/>:editing.resource==="module"?<ModuleFields item={editing.item}/>:<LessonFields item={editing.item}/>}
       <button className="save-button" type="submit">حفظ التغييرات</button>
-    </form></div>}
+    </form></AccessibleModal>}
   </section>;
 }
 

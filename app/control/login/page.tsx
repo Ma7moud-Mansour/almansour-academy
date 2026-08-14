@@ -2,8 +2,10 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getAdmin } from "../../admin-auth";
 import AdminLoginForm from "./form";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: { absolute: "تسجيل دخول الإدارة | المنصور" } };
 
 export default async function AdminLoginPage() {
   if (await getAdmin()) redirect("/control");
@@ -22,7 +24,7 @@ export default async function AdminLoginPage() {
         <Link href="/" className="control-login-back">العودة إلى المنصة ←</Link>
         <div className="control-login-card-head"><span>تسجيل دخول الإدارة</span><h2>مرحبًا بعودتك</h2><p>أدخل بيانات حساب الإدارة للمتابعة.</p></div>
         <AdminLoginForm />
-        <small className="control-login-note">هذه الصفحة مخصصة لفريق المنصة فقط. تُسجل محاولات الدخول غير المصرح بها.</small>
+        <small className="control-login-note">هذه الصفحة مخصصة لفريق المنصة فقط، ومحاولات الدخول محمية بتحديد تلقائي للمعدل.</small>
       </section>
     </section>
   </main>;

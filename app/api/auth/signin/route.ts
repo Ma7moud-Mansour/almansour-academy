@@ -1,20 +1,24 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { studentSessions, students } from "../../../../db/schema";
-import { hashPassword, hashToken, randomToken, verifyPassword } from "../../../student-auth";
+import { hashPassword, hashToken, randomToken, verifyPasswordOrDummy } from "../../../student-auth";
 import { NextResponse } from "next/server";
-import { enforceRateLimit } from "../../../rate-limit";
+import { clientIp, enforceRateLimit } from "../../../rate-limit";
+
+const REMEMBERED_SESSION_SECONDS = 30 * 24 * 60 * 60;
+const SESSION_SESSION_SECONDS = 12 * 60 * 60;
 
 export async function POST(request: Request) {
   try {
     const body = await request.json() as Record<string, unknown>;
     const email = String(body.email ?? "").trim().toLowerCase();
     const password = String(body.password ?? "");
-    const limited=enforceRateLimit(request,"student-signin",email,5,15*60_000);if(limited)return limited;
+    const rememberMe = body.rememberMe === true || body.rememberMe === "on";
+    const limited=enforceRateLimit(request,"student-signin-ip","*",15,15*60_000)||enforceRateLimit(request,"student-signin",email,5,15*60_000);if(limited)return limited;
     if (!email || email.length>255 || !password || password.length > 256) return Response.json({ error: "أدخل بريدًا وكلمة مرور صحيحين" }, { status: 400 });
     const db = getDb();
     const [student] = await db.select().from(students).where(eq(students.email, email)).limit(1);
-    const passwordCheck = student ? await verifyPassword(password, student.passwordSalt, student.passwordHash) : { valid: false, needsRehash: false };
+    const passwordCheck = await verifyPasswordOrDummy(password, student);
     if (!student || !student.active || !passwordCheck.valid) {
       return Response.json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" }, { status: 401 });
     }
@@ -23,16 +27,17 @@ export async function POST(request: Request) {
     }
 
     const token = randomToken();
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const maxAge = rememberMe ? REMEMBERED_SESSION_SECONDS : SESSION_SESSION_SECONDS;
+    const expiresAt = new Date(Date.now() + maxAge * 1000);
     const upgradedPassword = passwordCheck.needsRehash ? await hashPassword(password) : null;
     await db.transaction(async (tx) => {
-      await tx.insert(studentSessions).values({ studentId: student.id, tokenHash: await hashToken(token), expiresAt, ipAddress: request.headers.get("x-forwarded-for"), userAgent: request.headers.get("user-agent") });
+      await tx.insert(studentSessions).values({ studentId: student.id, tokenHash: await hashToken(token), expiresAt, ipAddress: clientIp(request), userAgent: request.headers.get("user-agent")?.slice(0, 1000) });
       await tx.update(students).set({ lastLoginAt: new Date(), updatedAt: new Date(), ...(upgradedPassword ? { passwordHash: upgradedPassword.hash, passwordSalt: upgradedPassword.salt } : {}) }).where(eq(students.id, student.id));
     });
     const response = NextResponse.json({ message: "تم تسجيل الدخول بنجاح", student: { id: student.id, fullName: student.fullName } });
     response.cookies.set("student_session", token, {
       httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production",
-      path: "/", maxAge: 30 * 24 * 60 * 60,
+      path: "/", ...(rememberMe ? { maxAge } : {}),
     });
     return response;
   } catch (cause) {

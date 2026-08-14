@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     const email = String(body.email ?? "").trim().toLowerCase();
     const code = String(body.code ?? "").replace(/\D/g, "");
     const password = String(body.password ?? "");
-    const limited=enforceRateLimit(request,"reset-password",email,10,15*60_000);if(limited)return limited;
+    const limited=enforceRateLimit(request,"reset-password-ip","*",30,15*60_000)||enforceRateLimit(request,"reset-password",email,10,15*60_000);if(limited)return limited;
     if(email.length>255||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return error("بيانات الاستعادة غير صحيحة",400);
     if (!/^\d{6}$/.test(code)) return error("اكتب الكود المكوّن من 6 أرقام", 400);
     if (password.length < 10 || password.length > 256) return error("كلمة المرور الجديدة يجب أن تكون من 10 إلى 256 حرفًا", 400);

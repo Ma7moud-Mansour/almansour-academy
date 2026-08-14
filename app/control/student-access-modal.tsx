@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import AccessibleModal from "./accessible-modal";
 
 type Student = { id:number; fullName:string };
 type Course = { id:number; title:string; published:boolean; status:"draft"|"published"|"archived" };
@@ -27,14 +28,14 @@ export default function StudentAccessModal({student,onClose}:{student:Student;on
   }
   const active=(id:number)=>enrollments.some(access=>access.courseId===id&&(access.status==="active"||access.status==="completed"));
 
-  return <div className="admin-modal" onMouseDown={event=>event.target===event.currentTarget&&onClose()}>
+  return <AccessibleModal onClose={onClose} labelledBy="student-access-title">
     <section className="student-access-dialog">
-      <div className="modal-head"><div><small>اشتراكات الكورسات</small><h2>{student.fullName}</h2></div><button onClick={onClose}>×</button></div>
+      <div className="modal-head"><div><small>اشتراكات الكورسات</small><h2 id="student-access-title">{student.fullName}</h2></div><button onClick={onClose} aria-label="إغلاق نافذة الصلاحيات">×</button></div>
       {message&&<div className="admin-message">{message}</div>}
       <div className="access-month-list">{courses.map(course=><article key={course.id}><header><div><b>{course.title}</b><small>{course.published?"منشور":"غير منشور"}</small></div><AccessButton active={active(course.id)} onClick={()=>toggle(course.id,active(course.id))}/></header></article>)}</div>
       {!courses.length&&<div className="student-empty"><p>لا توجد كورسات مضافة حاليًا.</p></div>}
     </section>
-  </div>;
+  </AccessibleModal>;
 }
 
 function AccessButton({active,onClick}:{active:boolean;onClick:()=>void}){return <button className={active?"access-revoke":"access-grant"} onClick={onClick}>{active?"سحب الصلاحية":"منح الصلاحية"}</button>;}

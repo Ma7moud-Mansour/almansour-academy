@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json() as Record<string, unknown>;
     const email = String(body.email ?? "").trim().toLowerCase();
-    const limited=enforceRateLimit(request,"request-password-reset",email,3,10*60_000);if(limited)return limited;
+    const limited=enforceRateLimit(request,"request-password-reset-ip","*",10,10*60_000)||enforceRateLimit(request,"request-password-reset",email,3,10*60_000);if(limited)return limited;
     if (email.length>255||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Response.json({ message: GENERIC_MESSAGE });
 
     const db = getDb();

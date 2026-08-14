@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json() as Record<string, unknown>;
     const email = String(body.email ?? "").trim().toLowerCase();
-    const limited=enforceRateLimit(request,"resend-verification",email,3,10*60_000);if(limited)return limited;
+    const limited=enforceRateLimit(request,"resend-verification-ip","*",10,10*60_000)||enforceRateLimit(request,"resend-verification",email,3,10*60_000);if(limited)return limited;
     if(email.length>255||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return error("البريد الإلكتروني غير صحيح",400);
     const db = getDb();
     const [pending] = await db.select().from(pendingStudentRegistrations).where(eq(pendingStudentRegistrations.email, email)).limit(1);

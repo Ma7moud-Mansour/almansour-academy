@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import AccessibleModal from "./accessible-modal";
 
 type Resource = "faqs" | "testimonials";
 type Item = Record<string, string | number | boolean> & { id: number };
@@ -65,13 +66,13 @@ export default function AdminPanel() {
       </article>)}</div>
     </section>)}
 
-    {editing && <div className="admin-modal" onMouseDown={(event) => event.target === event.currentTarget && setEditing(null)}><form onSubmit={save}>
-      <div className="modal-head"><h2>{editing.item ? "تعديل" : "إضافة"} {definitions[editing.resource].title}</h2><button type="button" onClick={() => setEditing(null)}>×</button></div>
+    {editing && <AccessibleModal onClose={() => setEditing(null)} labelledBy="public-content-editor-title"><form onSubmit={save}>
+      <div className="modal-head"><h2 id="public-content-editor-title">{editing.item ? "تعديل" : "إضافة"} {definitions[editing.resource].title}</h2><button type="button" onClick={() => setEditing(null)} aria-label="إغلاق نافذة المحتوى">×</button></div>
       {definitions[editing.resource].fields.map((field) => <label key={field.key}>{field.label}{field.long
         ? <textarea name={field.key} defaultValue={String(editing.item?.[field.key] ?? "")} required />
         : <input name={field.key} defaultValue={String(editing.item?.[field.key] ?? "")} required={!["tag", "icon", "studentLevel"].includes(field.key)} />}</label>)}
       <div className="form-row"><label>الترتيب<input type="number" name="sortOrder" defaultValue={String(editing.item?.sortOrder ?? content[editing.resource].length)} /></label><label className="publish-check"><input type="checkbox" name="published" defaultChecked={editing.item ? Boolean(editing.item.published) : true} /> منشور على الموقع</label></div>
       <button className="save-button" type="submit">حفظ التغييرات</button>
-    </form></div>}
+    </form></AccessibleModal>}
   </>;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import AccessibleModal from "./accessible-modal";
 
 type Kind = "assignment" | "quiz";
 type Course = { id:number; title:string; published:boolean };
@@ -89,8 +90,8 @@ function AssessmentModal({kind,editing,courses,modules,lessons,close,save}:{kind
   const filteredModules=useMemo(()=>modules.filter(module=>module.courseId===courseId),[modules,courseId]);
   const filteredLessons=useMemo(()=>lessons.filter(lesson=>lesson.moduleId===moduleId),[lessons,moduleId]);
   const label=kind==="assignment"?"الواجب":"الاختبار";
-  return <div className="admin-modal" onMouseDown={event=>event.target===event.currentTarget&&close()}><form className="content-builder-form" onSubmit={save}>
-    <div className="modal-head"><h2>{item?"تعديل":"إضافة"} {label}</h2><button type="button" onClick={close}>×</button></div>
+  return <AccessibleModal onClose={close} labelledBy="assessment-editor-title"><form className="content-builder-form" onSubmit={save}>
+    <div className="modal-head"><h2 id="assessment-editor-title">{item?"تعديل":"إضافة"} {label}</h2><button type="button" onClick={close} aria-label="إغلاق نافذة التقييم">×</button></div>
     <label>الكورس<select name="courseId" value={courseId} onChange={event=>{setCourseId(Number(event.target.value));setModuleId(0);}} required>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
     <label>الوحدة (اختياري)<select name="moduleId" value={moduleId} onChange={event=>setModuleId(Number(event.target.value))}><option value="">الكورس بالكامل</option>{filteredModules.map(module=><option key={module.id} value={module.id}>{module.title}</option>)}</select></label>
     <label>المحاضرة (اختياري)<select name="lessonId" defaultValue={item?.lessonId??""} disabled={!moduleId}><option value="">بدون محاضرة محددة</option>{filteredLessons.map(lesson=><option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}</select></label>
@@ -106,7 +107,7 @@ function AssessmentModal({kind,editing,courses,modules,lessons,close,save}:{kind
     <label>متاح حتى<input name="availableUntil" type="datetime-local" defaultValue={localDate(item?.availableUntil)}/></label>
     {kind==="quiz"&&<><label className="publish-check"><input name="shuffleQuestions" type="checkbox" defaultChecked={item?.shuffleQuestions??false}/> ترتيب الأسئلة عشوائي</label><label className="publish-check"><input name="showAnswersAfterSubmit" type="checkbox" defaultChecked={item?.showAnswersAfterSubmit??true}/> إظهار الإجابات بعد التسليم</label></>}
     <button className="save-button" type="submit">حفظ {label}</button>
-  </form></div>;
+  </form></AccessibleModal>;
 }
 
 function QuestionModal({editing,currentOptions,close,save}:{editing:Extract<Editing,{resource:"question"}>;currentOptions:Option[];close:()=>void;save:(event:FormEvent<HTMLFormElement>,extra?:Record<string,unknown>)=>void}){
@@ -119,8 +120,8 @@ function QuestionModal({editing,currentOptions,close,save}:{editing:Extract<Edit
     const normalized=type==="single_choice"||type==="true_false"?choices.map((choice,index)=>({...choice,correct:index===(firstCorrect<0?0:firstCorrect)})):choices;
     save(event,{type,options:type==="short_answer"?[]:normalized});
   }
-  return <div className="admin-modal" onMouseDown={event=>event.target===event.currentTarget&&close()}><form className="content-builder-form question-form" onSubmit={submit}>
-    <div className="modal-head"><h2>{editing.item?"تعديل السؤال":"إضافة سؤال"}</h2><button type="button" onClick={close}>×</button></div>
+  return <AccessibleModal onClose={close} labelledBy="question-editor-title"><form className="content-builder-form question-form" onSubmit={submit}>
+    <div className="modal-head"><h2 id="question-editor-title">{editing.item?"تعديل السؤال":"إضافة سؤال"}</h2><button type="button" onClick={close} aria-label="إغلاق نافذة السؤال">×</button></div>
     <label>نوع السؤال<select value={type} onChange={event=>changeType(event.target.value as QuestionType)}><option value="single_choice">اختيار واحد</option><option value="multiple_choice">أكثر من اختيار</option><option value="true_false">صح أو خطأ</option><option value="short_answer">إجابة قصيرة</option></select></label>
     <label>الدرجة<input name="points" type="number" min=".25" step=".25" defaultValue={editing.item?.points??1}/></label>
     <label className="wide-field">السؤال<textarea name="question" defaultValue={editing.item?.question??""} required/></label>
@@ -132,7 +133,7 @@ function QuestionModal({editing,currentOptions,close,save}:{editing:Extract<Edit
       {type!=="true_false"&&choices.length>2&&<button type="button" onClick={()=>setChoices(items=>items.filter((_,itemIndex)=>itemIndex!==index))}>حذف</button>}
     </div>)}{type!=="true_false"&&<button type="button" onClick={()=>setChoices(items=>[...items,{text:"",correct:false}])}>+ اختيار جديد</button>}</div>}
     <button className="save-button" type="submit">حفظ السؤال</button>
-  </form></div>;
+  </form></AccessibleModal>;
 }
 
 function localDate(value:string|null|undefined){if(!value)return "";const date=new Date(value);const local=new Date(date.getTime()-date.getTimezoneOffset()*60000);return local.toISOString().slice(0,16);}

@@ -84,7 +84,7 @@ const structuredData = {
       "@id": `${SITE_URL}/#organization`,
       name: SITE_NAME,
       url: SITE_URL,
-      logo: absoluteUrl("/IMG_3195.png"),
+      logo: absoluteUrl("/almansour-logo.webp"),
       image: absoluteUrl("/opengraph-image"),
       description: DEFAULT_DESCRIPTION,
       telephone: CONTACT_PHONE,

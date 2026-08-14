@@ -131,7 +131,7 @@ function getQuickLinks(role: string) {
 }
 
 function actionLabel(action: string) {
-  return ({ create: "إضافة", update: "تعديل", delete: "حذف", grant: "منح", revoke: "سحب", grade: "تصحيح" } as Record<string, string>)[action] ?? action;
+  return ({ create: "إضافة", update: "تعديل", delete: "حذف", grant: "منح", revoke: "سحب", grade: "تصحيح", grant_student_access: "منح صلاحية", revoke_student_access: "سحب صلاحية" } as Record<string, string>)[action] ?? action;
 }
 
 function entityLabel(entity: string) {

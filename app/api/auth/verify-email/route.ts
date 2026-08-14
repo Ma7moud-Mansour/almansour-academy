@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     const body = await request.json() as Record<string, unknown>;
     const email = String(body.email ?? "").trim().toLowerCase();
     const code = String(body.code ?? "").replace(/\D/g, "");
-    const limited=enforceRateLimit(request,"verify-email",email,10,15*60_000);if(limited)return limited;
+    const limited=enforceRateLimit(request,"verify-email-ip","*",40,15*60_000)||enforceRateLimit(request,"verify-email",email,10,15*60_000);if(limited)return limited;
     if (email.length>255||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) return error("اكتب كود التأكيد المكوّن من 6 أرقام", 400);
 
     const db = getDb();

@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const MAX_API_BODY_BYTES = 512 * 1024;
 
 export function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith("/api/") && UNSAFE_METHODS.has(request.method)) {
+    const contentLength = Number(request.headers.get("content-length"));
+    if (Number.isFinite(contentLength) && contentLength > MAX_API_BODY_BYTES) {
+      return NextResponse.json({ error: "حجم الطلب أكبر من المسموح" }, { status: 413 });
+    }
     if (request.headers.get("sec-fetch-site") === "cross-site") return forbidden();
 
     const trustProxy = process.env.TRUST_PROXY?.toLowerCase() === "true";

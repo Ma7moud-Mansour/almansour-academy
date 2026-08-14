@@ -49,7 +49,7 @@ export default function HomeClient({ courses, faqs: faqRows, testimonials: testi
       <header className="nav-wrap">
         <nav className="nav container" aria-label="التنقل الرئيسي">
           <button className="brand" onClick={() => go("home")} aria-label="الرئيسية">
-            <Image className="brand-logo" src="/almansour-logo.png" alt="المنصور أكاديمية البرمجة" width={190} height={66} priority />
+            <Image className="brand-logo" src="/almansour-logo.webp" alt="المنصور أكاديمية البرمجة" width={190} height={52} priority />
           </button>
           <div className={`nav-links ${menu ? "open" : ""}`}>
             <button onClick={() => go("home")}>الرئيسية</button><Link href="/courses" onClick={()=>setMenu(false)}>الكورسات</Link><button onClick={() => go("method")}>نظام الدراسة</button><button onClick={() => go("reviews")}>آراء الطلاب</button><button onClick={() => go("faq")}>الأسئلة الشائعة</button><div className="mobile-auth">{student ? <><Link href="/dashboard">كورساتي</Link><form action="/api/auth/signout" method="post"><button type="submit">تسجيل الخروج</button></form></> : <><Link href="/signin">تسجيل الدخول</Link><Link href="/signup">إنشاء حساب</Link></>}</div>

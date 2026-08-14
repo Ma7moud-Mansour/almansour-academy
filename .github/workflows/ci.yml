@@ -1,0 +1,46 @@
+name: Platform quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: platform-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: almansour_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d almansour_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/almansour_ci
+      DATABASE_SSL: disable
+      NEXT_PUBLIC_SITE_URL: https://elmansour.online
+      AUTH_CODE_SECRET: ci-only-secret-that-is-longer-than-thirty-two-characters
+      TRUST_PROXY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run db:migrate
+      - run: npm run db:check
+      - run: npm run build

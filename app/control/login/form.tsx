@@ -7,11 +7,17 @@ export default function AdminLoginForm() {
   const [loading, setLoading] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setLoading(true);
-    const body = Object.fromEntries(new FormData(event.currentTarget));
-    const response = await fetch("/api/admin/signin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const data = await response.json() as { error?: string };
-    if (!response.ok) { setError(data.error || "تعذر تسجيل الدخول"); setLoading(false); return; }
-    window.location.replace("/control");
+    try {
+      const body = Object.fromEntries(new FormData(event.currentTarget));
+      const response = await fetch("/api/admin/signin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const data = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) { setError(data.error || "تعذر تسجيل الدخول"); return; }
+      window.location.replace("/control");
+    } catch {
+      setError("تعذر الاتصال بالمنصة، حاول مرة أخرى");
+    } finally {
+      setLoading(false);
+    }
   }
   return <form className="control-login-form" onSubmit={submit}>
     <label><span>البريد الإلكتروني</span><input type="email" name="email" required autoComplete="username" inputMode="email" placeholder="admin@example.com" dir="ltr" /></label>

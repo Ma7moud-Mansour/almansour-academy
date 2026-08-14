@@ -3,6 +3,7 @@ import { getDb } from "../../../../db";
 import { students } from "../../../../db/schema";
 import { requireApiAdmin } from "../../../admin-auth";
 import { writeAudit } from "../../../audit";
+import { parseStudentProfile } from "../../../student-profile";
 
 export const dynamic = "force-dynamic";
 
@@ -25,18 +26,20 @@ export async function PUT(request: Request) {
   const body = await request.json() as Record<string, unknown>;
   const id = Number(body.id);
   if (!id) return Response.json({ error: "طالب غير صالح" }, { status: 400 });
-  const studyYear = Number(body.studyYear);
-  const faculty = clean(body.faculty);
-  const university = clean(body.university);
-  if (!Number.isInteger(studyYear) || studyYear < 1 || studyYear > 7) return Response.json({ error: "السنة الجامعية غير صحيحة" }, { status: 400 });
-  if (faculty.length < 2 || university.length < 2) return Response.json({ error: "اكتب اسم الكلية والجامعة" }, { status: 400 });
-
-  await getDb().update(students).set({
-    fullName: clean(body.fullName), phone: phone(body.phone), studyYear, faculty, university,
-    active: body.active === true, updatedAt: new Date(),
-  }).where(eq(students.id, id));
-  await writeAudit(auth.id,"update","student",id,{active:body.active===true,studyYear,faculty,university});
-  return Response.json({ ok: true });
+  const profile = parseStudentProfile(body);
+  if ("error" in profile) return Response.json({ error: profile.error }, { status: 400 });
+  try {
+    const [updated] = await getDb().update(students).set({
+      ...profile, active: body.active === true, updatedAt: new Date(),
+    }).where(eq(students.id, id)).returning({ id: students.id });
+    if (!updated) return Response.json({ error: "الطالب غير موجود" }, { status: 404 });
+    await writeAudit(auth.id,"update","student",id,{active:body.active===true,studyYear:profile.studyYear,faculty:profile.faculty,university:profile.university});
+    return Response.json({ ok: true });
+  } catch (cause) {
+    if (databaseCode(cause) === "23505") return Response.json({ error: "رقم الموبايل مستخدم في حساب آخر" }, { status: 409 });
+    console.error("Admin student update failed", cause);
+    return Response.json({ error: "تعذر حفظ بيانات الطالب" }, { status: 500 });
+  }
 }
 
 export async function DELETE(request: Request) {
@@ -44,10 +47,14 @@ export async function DELETE(request: Request) {
   if (auth instanceof Response) return auth;
   const body = await request.json() as { id?: number };
   if (!body.id) return Response.json({ error: "طالب غير صالح" }, { status: 400 });
-  await getDb().delete(students).where(eq(students.id, body.id));
+  const [deleted] = await getDb().delete(students).where(eq(students.id, body.id)).returning({ id: students.id });
+  if (!deleted) return Response.json({ error: "الطالب غير موجود" }, { status: 404 });
   await writeAudit(auth.id,"delete","student",body.id);
   return Response.json({ ok: true });
 }
 
-const clean = (value: unknown) => String(value ?? "").trim().replace(/\s+/g, " ");
-const phone = (value: unknown) => clean(value).replace(/[\s()-]/g, "").replace(/^\+20/, "0");
+function databaseCode(cause: unknown): string {
+  if (!cause || typeof cause !== "object") return "";
+  if ("code" in cause) return String(cause.code);
+  return "cause" in cause ? databaseCode(cause.cause) : "";
+}

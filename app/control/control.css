@@ -183,3 +183,13 @@
   .control-main .admin-section-head{align-items:flex-start;gap:12px}.control-main .admin-section-head>button{flex:0 0 auto}
   .control-login-page{padding:12px}.control-login-shell{border-radius:20px}.control-login-card{min-height:calc(100vh - 24px);padding:28px 22px}.control-login-card-head{margin-top:45px}
 }
+
+/* Readability, filtering and keyboard accessibility */
+.control-navigation section>small,.control-account small,.control-topbar-title small,.control-status,.control-page-header span,.control-stat-card span,.control-dashboard-card>header span,.control-dashboard-card>header>a,.control-main .admin-section-head small{font-size:11px}
+.control-navigation a,.control-page-header p,.control-primary-action,.control-topbar-actions>a,.control-account b,.control-stat-card small,.control-quick-grid b,.control-activity-list b,.control-empty-state b,.control-main .admin-item-copy b,.control-main .admin-message{font-size:13px}
+.control-quick-grid small,.control-activity-list small,.control-empty-state small,.control-role-summary p,.control-main .admin-item-copy p,.control-main .admin-actions button,.control-main .admin-section-head>button,.control-main .save-button,.control-login-security b,.control-login-security small,.control-login-back,.control-login-card-head>span,.control-login-card-head p,.control-login-form label>span,.control-login-form button,.control-login-error,.control-login-note{font-size:12px}
+.control-login-note{line-height:1.8}.control-main label{font-size:13px}.control-main input,.control-main textarea,.control-main select{font-size:14px}
+.admin-list-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.admin-list-tools label{min-width:min(310px,100%)}.admin-list-tools input{min-height:40px;width:100%;border:1px solid var(--control-border);border-radius:10px;background:#fff;padding:8px 12px}.admin-list-tools button{min-height:40px;border:1px solid var(--control-border);border-radius:10px;background:#fff;color:var(--control-ink);padding:8px 13px;font-weight:800}.admin-list-tools button:disabled{opacity:.5}
+.empty-admin-row{width:100%;margin:0;padding:26px;border:1px dashed #ccd7e3;border-radius:12px;background:#f8fafc;color:#68798f;font-size:13px;line-height:1.8;text-align:center}
+.control-shell :where(a,button,input,select,textarea):focus-visible,.control-login-page :where(a,button,input):focus-visible{outline:3px solid #efa942;outline-offset:3px}
+@media(max-width:650px){.admin-list-tools{width:100%}.admin-list-tools label{flex:1}.control-topbar-actions>a{font-size:11px}}
