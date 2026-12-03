@@ -9,7 +9,7 @@ type Content = Record<Resource, Item[]>;
 
 const definitions: Record<Resource, { title: string; fields: { key: string; label: string; long?: boolean }[] }> = {
   testimonials: { title: "آراء الطلاب", fields: [
-    { key: "studentName", label: "اسم الطالب" }, { key: "studentLevel", label: "المرحلة" },
+    { key: "studentName", label: "اسم الطالب" }, { key: "studentLevel", label: "الكورس أو المهارة اللي اتعلمها" },
     { key: "quote", label: "رأي الطالب", long: true },
   ] },
   faqs: { title: "الأسئلة الشائعة", fields: [

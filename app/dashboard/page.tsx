@@ -12,9 +12,10 @@ export default async function DashboardPage() {
   if (!student) redirect("/signin");
   const [catalog,announcements] = await Promise.all([getStudentCatalog(student),getStudentAnnouncements(student)]);
   const enrolled = catalog.filter((course) => course.enrolled);
+  const academicDetails = [student.faculty, student.studyYear && `الفرقة ${student.studyYear}`, student.university].filter(Boolean);
   return <main className="student-area" dir="rtl">
     <StudentHeader student={student}/>
-    <section className="student-hero container"><span>حساب الطالب</span><h1>كورساتي</h1><p>{student.faculty} · الفرقة {student.studyYear} · {student.university}</p></section>
+    <section className="student-hero container"><span>حساب الطالب</span><h1>كورساتي</h1>{academicDetails.length > 0 && <p>{academicDetails.join(" · ")}</p>}</section>
     {announcements.length>0&&<section className="dashboard-announcements container"><h2>آخر الإعلانات</h2><div>{announcements.map(item=><article key={item.id}><small>{item.courseTitle||"إعلان عام"}</small><h3>{item.title}</h3><p>{item.body}</p></article>)}</div></section>}
     <section className="student-month-grid container">{enrolled.map(course => {
       const value = calculatePrice(course);

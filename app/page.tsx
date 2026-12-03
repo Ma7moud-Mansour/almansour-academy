@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import HomeClient from "./home-client";
+import HomeContent from "./home-content";
 import { getHomepageContent } from "./public-content";
 import { getStudent } from "./student-session";
 
@@ -12,12 +12,12 @@ export default async function Home() {
   const [content, student] = await Promise.all([
     getHomepageContent().catch((error) => {
       console.error("Homepage content load failed", error);
-      return { courses: [], faqs: [], testimonials: [] };
+      return { courses: [], faqs: [], testimonials: [], preview: null };
     }),
     getStudent().catch((error) => {
       console.error("Homepage session load failed", error);
       return null;
     }),
   ]);
-  return <HomeClient {...content} student={student} />;
+  return <HomeContent {...content} student={student} />;
 }

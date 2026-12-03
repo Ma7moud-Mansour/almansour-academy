@@ -1,12 +1,13 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { STUDY_YEARS } from "../student-profile";
 import StudentAccessModal from "./student-access-modal";
 import AccessibleModal from "./accessible-modal";
 
 type Student = {
-  id: number; fullName: string; email: string; phone: string; studyYear: number;
-  faculty: string; university: string; active: boolean; createdAt: string;
+  id: number; fullName: string; email: string; phone: string | null; studyYear: number | null;
+  faculty: string | null; university: string | null; active: boolean; createdAt: string;
 };
 
 export default function StudentsPanel() {
@@ -28,7 +29,7 @@ export default function StudentsPanel() {
   const visibleStudents = useMemo(() => {
     const value = query.trim().toLocaleLowerCase("ar");
     if (!value) return students;
-    return students.filter((student) => `${student.fullName} ${student.email} ${student.phone} ${student.faculty} ${student.university}`.toLocaleLowerCase("ar").includes(value));
+    return students.filter((student) => [student.fullName, student.email, student.phone, student.faculty, student.university].join(" ").toLocaleLowerCase("ar").includes(value));
   }, [query, students]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -60,16 +61,16 @@ export default function StudentsPanel() {
     {message && <div className="admin-message">{message}</div>}
     <div className="admin-list">{visibleStudents.map((student) => <article key={student.id}>
       <div className={student.active ? "status live" : "status"}>{student.active ? "نشط" : "موقوف"}</div>
-      <div className="admin-item-copy"><b>{student.fullName}</b><p>{student.email} · {student.phone} · الفرقة {student.studyYear} · {student.faculty} · {student.university}</p></div>
+      <div className="admin-item-copy"><b>{student.fullName}</b><p>{[student.email, student.phone, student.studyYear && `الفرقة ${student.studyYear}`, student.faculty, student.university].filter(Boolean).join(" · ")}</p></div>
       <div className="admin-actions"><button onClick={() => setManagingAccess(student)}>الصلاحيات</button><button onClick={() => setEditing(student)}>تعديل</button><button className="danger" onClick={() => remove(student.id)}>حذف</button></div>
     </article>)}{!visibleStudents.length && <p className="empty-admin-row">{students.length ? "لا توجد نتائج مطابقة للبحث." : "لا توجد حسابات طلاب حتى الآن."}</p>}</div>
     {editing && <AccessibleModal onClose={() => setEditing(null)} labelledBy="edit-student-title"><form onSubmit={save}>
       <div className="modal-head"><h2 id="edit-student-title">تعديل بيانات الطالب</h2><button type="button" onClick={() => setEditing(null)} aria-label="إغلاق نافذة التعديل">×</button></div>
       <label>الاسم<input name="fullName" minLength={5} maxLength={160} defaultValue={editing.fullName} required /></label>
-      <label>الموبايل<input name="phone" pattern="01[0125][0-9]{8}" inputMode="numeric" dir="ltr" defaultValue={editing.phone} required /></label>
-      <label>السنة الجامعية<select name="studyYear" defaultValue={editing.studyYear}>{studyYears.map(year=><option key={year} value={year}>الفرقة {year}</option>)}</select></label>
-      <label>الكلية<input name="faculty" minLength={2} maxLength={180} defaultValue={editing.faculty} required /></label>
-      <label>الجامعة<input name="university" minLength={2} maxLength={180} defaultValue={editing.university} required /></label>
+      <label>الموبايل<input name="phone" pattern="01[0125][0-9]{8}" inputMode="numeric" dir="ltr" type="tel" defaultValue={editing.phone ?? ""} /></label>
+      <label>السنة الجامعية<select name="studyYear" defaultValue={editing.studyYear ?? ""}><option value="">غير محددة</option>{STUDY_YEARS.map(year=><option key={year} value={year}>الفرقة {year}</option>)}</select></label>
+      <label>الكلية<input name="faculty" minLength={2} maxLength={180} defaultValue={editing.faculty ?? ""} /></label>
+      <label>الجامعة<input name="university" minLength={2} maxLength={180} defaultValue={editing.university ?? ""} /></label>
       <label className="publish-check"><input type="checkbox" name="active" defaultChecked={editing.active} /> الحساب نشط</label>
       <button className="save-button" type="submit">حفظ التغييرات</button>
     </form></AccessibleModal>}
@@ -77,9 +78,8 @@ export default function StudentsPanel() {
   </section>;
 }
 
-const studyYears = [1, 2, 3, 4, 5, 6, 7];
-function csvCell(value: string | number) {
-  const text = String(value);
+function csvCell(value: string | number | null) {
+  const text = String(value ?? "");
   const safe = /^[\s]*[=+\-@]/.test(text) ? `'${text}` : text;
   return `"${safe.replaceAll('"', '""')}"`;
 }

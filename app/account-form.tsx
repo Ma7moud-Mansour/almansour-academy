@@ -54,13 +54,13 @@ export default function AccountForm({ student }: { student: CurrentStudent }) {
 
   return <section className="account-grid container">
     <article className="account-card">
-      <header><span>01</span><div><h2>البيانات الشخصية والدراسية</h2><p>البريد الإلكتروني موثّق ولا يتغير من هنا لحماية الحساب.</p></div></header>
+      <header><span>01</span><div><h2>البيانات الشخصية والدراسية</h2><p>تقدر تضيف بياناتك وقت الحجز لو احتجناها. البريد الموثّق ثابت لحماية حسابك.</p></div></header>
       <form onSubmit={saveProfile}>
         <label className="wide-field">الاسم بالكامل<input name="fullName" required minLength={5} maxLength={160} defaultValue={student.fullName} autoComplete="name" /></label>
-        <label>رقم الموبايل<input name="phone" required pattern="01[0125][0-9]{8}" inputMode="numeric" defaultValue={student.phone} autoComplete="tel" dir="ltr" /></label>
-        <label>السنة الجامعية<select name="studyYear" required defaultValue={student.studyYear}>{STUDY_YEARS.map(year => <option value={year} key={year}>الفرقة {year}</option>)}</select></label>
-        <label>اسم الكلية<input name="faculty" required minLength={2} maxLength={180} defaultValue={student.faculty} autoComplete="organization-title" /></label>
-        <label>اسم الجامعة<input name="university" required minLength={2} maxLength={180} defaultValue={student.university} autoComplete="organization" list="account-universities" /></label>
+        <label>رقم الموبايل <small>(اختياري للتواصل بخصوص الحجز)</small><input name="phone" type="tel" pattern="01[0125][0-9]{8}" inputMode="numeric" defaultValue={student.phone ?? ""} autoComplete="tel" dir="ltr" /></label>
+        <label>السنة الجامعية <small>(اختياري لاختيار المستوى المناسب)</small><select name="studyYear" defaultValue={student.studyYear ?? ""}><option value="">اختر السنة الجامعية</option>{STUDY_YEARS.map(year => <option value={year} key={year}>الفرقة {year}</option>)}</select></label>
+        <label>اسم الكلية <small>(اختياري لاقتراح محتوى مناسب لتخصصك)</small><input name="faculty" minLength={2} maxLength={180} defaultValue={student.faculty ?? ""} autoComplete="organization-title" /></label>
+        <label>اسم الجامعة <small>(اختياري لو الحجز مرتبط بجامعتك)</small><input name="university" minLength={2} maxLength={180} defaultValue={student.university ?? ""} autoComplete="organization" list="account-universities" /></label>
         <datalist id="account-universities">{EGYPTIAN_UNIVERSITIES.map(university => <option value={university} key={university} />)}</datalist>
         <button className="account-submit wide-field" type="submit" disabled={profileBusy}>{profileBusy ? "جاري الحفظ..." : "حفظ البيانات"}</button>
         {profileNotice && <p className={`account-notice ${profileNotice.type}`} role={profileNotice.type === "error" ? "alert" : "status"}>{profileNotice.text}</p>}

@@ -8,10 +8,10 @@ export type CurrentStudent = {
   id: number;
   fullName: string;
   email: string;
-  phone: string;
-  studyYear: number;
-  faculty: string;
-  university: string;
+  phone: string | null;
+  studyYear: number | null;
+  faculty: string | null;
+  university: string | null;
 };
 
 export async function getStudent(): Promise<CurrentStudent | null> {

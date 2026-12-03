@@ -71,6 +71,13 @@
       "when": 1786330855065,
       "tag": "0009_production_query_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796322452897,
+      "tag": "0010_optional_student_profile",
+      "breakpoints": true
     }
   ]
 }

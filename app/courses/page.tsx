@@ -1,31 +1,133 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
+import { getUpcomingCourse, whatsappBookingLink } from "../cohort";
 import { calculatePrice, formatEgp } from "../pricing";
-import { getPublicCourses } from "../public-content";
+import { getPublicCourses, getPublicTestimonials } from "../public-content";
 import { absoluteUrl, SITE_NAME } from "../seo";
 import SiteFooter from "../site-footer";
 import SiteHeader from "../site-header";
 import { getStudent } from "../student-session";
 
-export const dynamic="force-dynamic";
-export const metadata:Metadata={title:"الكورسات",description:"تصفح كورسات منصة المنصور العملية لطلاب الجامعات، واعرف محتوى كل كورس ومدته وسعره قبل الاشتراك.",alternates:{canonical:"/courses"},openGraph:{title:"كورسات منصة المنصور",description:"كورسات عملية منظمة في البرمجة والتقنية لطلاب الجامعات.",url:"/courses"}};
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = {
+  title: "الكورسات",
+  description: "تصفح كورسات منصة المنصور العملية لطلاب الجامعات، أو اسأل عن مواعيد الدفعة الجاية والحجز.",
+  alternates: { canonical: "/courses" },
+  openGraph: { title: "كورسات منصة المنصور", description: "كورسات عملية منظمة في البرمجة والتقنية لطلاب الجامعات.", url: "/courses" },
+};
 
-export default async function CoursesPage({searchParams}:{searchParams:Promise<{category?:string;q?:string}>}){
-  const [student,allCourses,query,nonce]=await Promise.all([getStudent(),getPublicCourses(),searchParams,headers().then(value=>value.get("x-nonce")||undefined)]);
-  const category=clean(query.category),search=clean(query.q).toLocaleLowerCase("ar");
-  const categories=[...new Set(allCourses.map(course=>course.categoryName).filter((value):value is string=>Boolean(value)))];
-  const courses=allCourses.filter(course=>(!category||course.categoryName===category)&&(!search||`${course.title} ${course.description} ${course.tag} ${course.categoryName??""}`.toLocaleLowerCase("ar").includes(search)));
-  const structuredData={"@context":"https://schema.org","@type":"ItemList",name:`كورسات ${SITE_NAME}`,itemListElement:allCourses.map((course,index)=>({"@type":"ListItem",position:index+1,item:{"@type":"Course",name:course.title,description:course.description,url:absoluteUrl(`/courses/${course.slug}`),provider:{"@type":"Organization",name:SITE_NAME,url:absoluteUrl("/")}}}))};
-  return <main dir="rtl"><SiteHeader student={student}/><script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(structuredData).replace(/</g,"\\u003c")}}/>
-    <section className="catalog-hero"><div className="container"><span>تعلم في وقتك</span><h1>اختار الكورس اللي يناسب هدفك</h1><p>كل كورس متقسم لوحدات ومحاضرات واضحة، مع واجبات واختبارات ومتابعة لتقدمك.</p><form action="/courses"><input name="q" defaultValue={query.q??""} placeholder="ابحث باسم الكورس أو المهارة" maxLength={100}/><button type="submit">بحث</button></form></div></section>
-    <section className="courses-catalog container"><nav className="catalog-filters" aria-label="تصنيفات الكورسات"><Link className={!category?"active":""} href="/courses">كل الكورسات</Link>{categories.map(item=><Link className={category===item?"active":""} href={`/courses?category=${encodeURIComponent(item)}`} key={item}>{item}</Link>)}</nav>
-      <div className="course-grid">{courses.map((course,index)=><CourseCard key={course.id} course={course} index={index}/>)}</div>
-      {!courses.length&&<div className="student-empty">{allCourses.length?<><h2>لا توجد نتائج مطابقة</h2><p>جرّب كلمة بحث أو تصنيفًا مختلفًا.</p><Link href="/courses">عرض كل الكورسات</Link></>:<><h2>الكورسات قيد التجهيز</h2><p>نعمل حاليًا على تجهيز أول مجموعة كورسات. تواصل معنا لمعرفة مواعيد الإطلاق والحجز.</p><a href="https://wa.me/201099602388" target="_blank" rel="noopener noreferrer">تواصل عبر واتساب</a></>}</div>}
-    </section><SiteFooter/></main>;
+type SearchParams = { category?: string | string[]; q?: string | string[] };
+type Course = Awaited<ReturnType<typeof getPublicCourses>>[number];
+
+export default async function CoursesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const [student, allCourses, query, testimonials] = await Promise.all([
+    getStudent(), getPublicCourses(), searchParams, getPublicTestimonials(),
+  ]);
+
+  if (!allCourses.length) {
+    const upcoming = getUpcomingCourse();
+    return (
+      <main dir="rtl">
+        <SiteHeader student={student} showReviews={testimonials.length > 0} />
+        <section className="catalog-hero cohort-hero">
+          <div className="container">
+            <div className="cohort-content">
+              {upcoming && <span>كورس الدفعة الجاية</span>}
+              <h1>{upcoming?.title ?? "كورسات الدفعة الجاية"}</h1>
+              <p>{upcoming?.outcome ?? "بنجهّز كورسات عملية في البرمجة والذكاء الاصطناعي لطلاب الجامعات. اسألنا عن الكورسات المتاحة ومواعيد الحجز."}</p>
+              {upcoming && <p className="cohort-audience"><strong>مناسب لـ</strong> {upcoming.audience}</p>}
+              <a className="primary" href={whatsappBookingLink(upcoming?.title)} target="_blank" rel="noopener noreferrer">
+                اسأل عن الدفعة الجاية على واتساب <span aria-hidden="true">←</span>
+              </a>
+            </div>
+          </div>
+        </section>
+        <SiteFooter />
+      </main>
+    );
+  }
+
+  const category = clean(query.category);
+  const queryText = clean(query.q);
+  const search = queryText.toLocaleLowerCase("ar");
+  const categories = [...new Set(allCourses.map((course) => course.categoryName).filter((name): name is string => Boolean(name)))];
+  const courses = allCourses.filter((course) =>
+    (!category || course.categoryName === category) &&
+    (!search || `${course.title} ${course.description} ${course.tag} ${course.categoryName ?? ""}`.toLocaleLowerCase("ar").includes(search)),
+  );
+  const nonce = (await headers()).get("x-nonce") || undefined;
+  const structuredData = {
+    "@context": "https://schema.org", "@type": "ItemList", name: `كورسات ${SITE_NAME}`,
+    itemListElement: allCourses.map((course, index) => ({
+      "@type": "ListItem", position: index + 1,
+      item: {
+        "@type": "Course", name: course.title, description: course.description,
+        url: absoluteUrl(`/courses/${course.slug}`), provider: { "@type": "Organization", name: SITE_NAME, url: absoluteUrl("/") },
+      },
+    })),
+  };
+
+  return (
+    <main dir="rtl">
+      <SiteHeader student={student} showReviews={testimonials.length > 0} />
+      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
+      <section className="catalog-hero">
+        <div className="container">
+          <h1>اختار الكورس اللي يناسب هدفك</h1>
+          <p>كل كورس متقسم لوحدات ومحاضرات واضحة، مع واجبات واختبارات ومتابعة لتقدمك.</p>
+          <form action="/courses" role="search" aria-label="البحث في الكورسات">
+            {category && <input type="hidden" name="category" value={category} />}
+            <input type="search" name="q" defaultValue={queryText} placeholder="ابحث باسم الكورس أو المهارة" aria-label="اسم الكورس أو المهارة" maxLength={100} />
+            <button type="submit">بحث</button>
+          </form>
+        </div>
+      </section>
+      <section className="courses-catalog container" aria-label="الكورسات المتاحة">
+        {categories.length > 0 && (
+          <nav className="catalog-filters" aria-label="تصنيفات الكورسات">
+            <Link className={category ? undefined : "active"} aria-current={category ? undefined : "page"} href={catalogFilter(queryText, "")}>كل الكورسات</Link>
+            {categories.map((item) => <Link className={category === item ? "active" : undefined} aria-current={category === item ? "page" : undefined} href={catalogFilter(queryText, item)} key={item}>{item}</Link>)}
+          </nav>
+        )}
+        {courses.length > 0 ? (
+          <div className="course-grid">{courses.map((course) => <CourseCard key={course.id} course={course} />)}</div>
+        ) : (
+          <div className="student-empty"><h2>لا توجد نتائج مطابقة</h2><p>جرّب كلمة بحث أو تصنيفًا مختلفًا.</p><Link href="/courses">عرض كل الكورسات</Link></div>
+        )}
+      </section>
+      <SiteFooter />
+    </main>
+  );
 }
 
-type Course=Awaited<ReturnType<typeof getPublicCourses>>[number];
-function CourseCard({course,index}:{course:Course;index:number}){const price=calculatePrice(course);return <article className="course-card"><div className={`course-icon c${index%3}`}>{String(index+1).padStart(2,"0")}</div><span className="course-tag">{course.categoryName||course.tag||course.level}</span><h2>{course.title}</h2><p>{course.description}</p><div className="course-meta"><span>{course.lessonCount} محاضرة</span><span>{formatDuration(course.totalDurationMinutes)}</span></div><div className="catalog-card-price">{price.discountActive&&<s>{formatEgp(price.originalPrice)}</s>}<b>{formatEgp(price.finalPrice)}</b></div><Link className="course-details-link" href={`/courses/${course.slug}`}>عرض تفاصيل الكورس <span aria-hidden="true">←</span></Link></article>;}
-function formatDuration(minutes:number){if(!minutes)return "مدة مرنة";const hours=Math.floor(minutes/60),rest=minutes%60;return hours?`${hours} س${rest?` و${rest} د`:""}`:`${rest} دقيقة`;}
-function clean(value:unknown){return String(value??"").trim().slice(0,100);}
+function CourseCard({ course }: { course: Course }) {
+  const price = calculatePrice(course);
+  return (
+    <article className="course-card">
+      <span className="course-tag">{course.categoryName || course.tag || course.level}</span>
+      <h2>{course.title}</h2>
+      <p>{course.description}</p>
+      <div className="course-meta"><span>{course.lessonCount} محاضرة</span><span>{formatDuration(course.totalDurationMinutes)}</span></div>
+      <div className="catalog-card-price">{price.discountActive && <s>{formatEgp(price.originalPrice)}</s>}<b>{formatEgp(price.finalPrice)}</b></div>
+      <Link className="course-details-link" href={`/courses/${course.slug}`}>عرض تفاصيل الكورس <span aria-hidden="true">←</span></Link>
+    </article>
+  );
+}
+
+function formatDuration(minutes: number) {
+  if (!minutes) return "مدة مرنة";
+  const hours = Math.floor(minutes / 60), rest = minutes % 60;
+  return hours ? `${hours} س${rest ? ` و${rest} د` : ""}` : `${rest} دقيقة`;
+}
+
+function clean(value: string | string[] | undefined) {
+  return (Array.isArray(value) ? value[0] ?? "" : value ?? "").trim().slice(0, 100);
+}
+
+function catalogFilter(query: string, category: string) {
+  const params = new URLSearchParams();
+  if (query) params.set("q", query);
+  if (category) params.set("category", category);
+  return params.size ? `/courses?${params}` : "/courses";
+}
