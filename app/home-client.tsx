@@ -62,8 +62,8 @@ export default function HomeClient({ courses, faqs: faqRows, testimonials: testi
       <section className="hero" id="home">
         <div className="hero-grid container">
           <div className="hero-copy">
-            <div className="eyebrow"><span className="live-dot"/> كورسات عملية لطلاب الجامعات</div>
-            <h1>البرمجة مش مادة<br/><em>البرمجة طريقة تفكير.</em></h1>
+            <p className="eyebrow">كورسات عملية لطلاب الجامعات</p>
+            <h1>البرمجة مش مادة <em>البرمجة طريقة تفكير.</em></h1>
             <p>طور مهاراتك في البرمجة والذكاء الاصطناعي بأسلوب بسيط وعملي، من خلال كورسات متدرجة مصممة لتناسب طالب الجامعة.</p>
             <div className="hero-actions"><Link className="primary" href="/courses">استكشف الكورسات <Icon name="arrow"/></Link><button className="watch" onClick={() => go("method")}><span><Icon name="play"/></span> اكتشف نظامنا</button></div>
             <div className="trust"><div className="avatars"><span>Py</span><span>AI</span><span>JS</span><span>+</span></div><div><b>مسارات عملية</b><small>من الأساس لحد التطبيق</small></div><div className="rating"><Icon name="star"/><b>تقدم محفوظ</b></div></div>
