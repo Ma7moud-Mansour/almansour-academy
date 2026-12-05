@@ -45,7 +45,9 @@ test(
     const port = probe.address().port;
     await new Promise((resolve) => probe.close(resolve));
     const origin = "http://127.0.0.1:" + port;
-    const academySite = new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://academy.example.test");
+    const academySite = new URL(
+      process.env.NEXT_PUBLIC_SITE_URL || "http://academy.example.test",
+    );
     child = spawn(
       process.execPath,
       [
@@ -88,15 +90,26 @@ test(
       "the ambassador host serves the program and hands off account routes",
       async () => {
         const options = {
-          headers: { "X-Forwarded-Host": "ambassadors.example.test" },
+          headers: {
+            "X-Forwarded-Host": "ambassadors.example.test",
+            "X-Forwarded-Proto": "https",
+          },
           redirect: "manual",
         };
         const home = await fetch(origin + "/?lang=en", options);
         assert.equal(home.status, 200);
         const html = await home.text();
-        assert.ok(html.includes("Turn Your Campus Connections Into Opportunities"), "The subdomain should show the program homepage");
-        const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
-        assert.equal(new URL(canonical).href, "http://ambassadors.example.test/");
+        assert.ok(
+          html.includes("Turn Your Campus Connections Into Opportunities"),
+          "The subdomain should show the program homepage",
+        );
+        const canonical = html.match(
+          /<link rel="canonical" href="([^"]+)"/,
+        )?.[1];
+        assert.equal(
+          new URL(canonical).href,
+          "http://ambassadors.example.test/",
+        );
         const entry = await fetch(
           origin + "/ambassadors/apply?lang=en",
           options,

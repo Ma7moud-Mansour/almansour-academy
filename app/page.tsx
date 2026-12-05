@@ -1,14 +1,27 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import HomeClient from "./home-client";
 import { getHomepageContent } from "./public-content";
 import { getStudent } from "./student-session";
+import CampusLanding, {
+  generateMetadata as campusMetadata,
+} from "./ambassadors/page";
+import { isCampusHost, requestHost } from "./campus/public-url";
+import type { Query } from "./campus/ui";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  if (isCampusHost(requestHost(await headers()))) return campusMetadata();
+  return { alternates: { canonical: "/" } };
+}
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<Query>;
+}) {
+  if (isCampusHost(requestHost(await headers())))
+    return <CampusLanding searchParams={searchParams} />;
   const [content, student] = await Promise.all([
     getHomepageContent().catch((error) => {
       console.error("Homepage content load failed", error);

@@ -1,20 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { campusPublicUrl } from "./app/campus/public-url";
+import { isCampusHost, requestHost } from "./app/campus/public-url";
 import { SITE_URL } from "./app/seo";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const MAX_API_BODY_BYTES = 512 * 1024;
 
 export function proxy(request: NextRequest) {
-  const trustProxy = process.env.TRUST_PROXY?.toLowerCase() === "true";
-  const expectedHost =
-    (trustProxy
-      ? firstHeaderValue(request.headers.get("x-forwarded-host"))
-      : null) || request.headers.get("host");
-  const campusUrl = campusPublicUrl();
-  const campusHost = Boolean(
-    campusUrl && expectedHost?.toLowerCase() === campusUrl.host,
-  );
+  const expectedHost = requestHost(request.headers);
+  const campusHost = isCampusHost(expectedHost);
   if (campusHost && request.nextUrl.pathname !== "/") {
     if (!["GET", "HEAD"].includes(request.method))
       return new NextResponse(null, { status: 404 });
@@ -70,18 +63,9 @@ export function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
-  const options = { request: { headers: requestHeaders } };
-  const destination = request.nextUrl.clone();
-  destination.pathname = "/ambassadors";
-  const response = campusHost
-    ? NextResponse.rewrite(destination, options)
-    : NextResponse.next(options);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", contentSecurityPolicy(nonce));
   return response;
-}
-
-function firstHeaderValue(value: string | null) {
-  return value?.split(",", 1)[0]?.trim() || null;
 }
 
 function forbidden() {

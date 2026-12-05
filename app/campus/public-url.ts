@@ -7,3 +7,16 @@ export function campusPublicUrl() {
   }
   return new URL(url.origin);
 }
+
+export function requestHost(headers: Pick<Headers, "get">) {
+  const forwarded =
+    process.env.TRUST_PROXY?.toLowerCase() === "true"
+      ? headers.get("x-forwarded-host")?.split(",", 1)[0]?.trim()
+      : null;
+  return forwarded || headers.get("host");
+}
+
+export function isCampusHost(host: string | null) {
+  const campus = campusPublicUrl();
+  return campus !== null && host?.toLowerCase() === campus.host;
+}
