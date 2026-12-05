@@ -45,6 +45,7 @@ test(
     const port = probe.address().port;
     await new Promise((resolve) => probe.close(resolve));
     const origin = "http://127.0.0.1:" + port;
+    const academySite = new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://academy.example.test");
     child = spawn(
       process.execPath,
       [
@@ -63,7 +64,7 @@ test(
           NODE_ENV: "production",
           DATABASE_URL: url.href,
           DATABASE_SSL: "disable",
-          NEXT_PUBLIC_SITE_URL: "http://academy.example.test",
+          NEXT_PUBLIC_SITE_URL: academySite.origin,
           CAMPUS_PUBLIC_URL: "http://ambassadors.example.test",
           CAMPUS_PAYOUT_KEY: randomBytes(32).toString("base64"),
           RESEND_API_KEY: "",
@@ -102,7 +103,7 @@ test(
         );
         assert.equal(entry.status, 308);
         const destination = new URL(entry.headers.get("location"));
-        assert.equal(destination.hostname, "academy.example.test");
+        assert.equal(destination.origin, academySite.origin);
         assert.equal(
           destination.pathname + destination.search,
           "/ambassadors/apply?lang=en",
