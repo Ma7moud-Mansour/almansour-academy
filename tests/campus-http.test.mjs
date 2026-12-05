@@ -63,7 +63,7 @@ test(
           NODE_ENV: "production",
           DATABASE_URL: url.href,
           DATABASE_SSL: "disable",
-          NEXT_PUBLIC_SITE_URL: origin,
+          NEXT_PUBLIC_SITE_URL: "http://academy.example.test",
           CAMPUS_PUBLIC_URL: "http://ambassadors.example.test",
           CAMPUS_PAYOUT_KEY: randomBytes(32).toString("base64"),
           RESEND_API_KEY: "",
@@ -102,7 +102,7 @@ test(
         );
         assert.equal(entry.status, 308);
         const destination = new URL(entry.headers.get("location"));
-        assert.notEqual(destination.hostname, "ambassadors.example.test");
+        assert.equal(destination.hostname, "academy.example.test");
         assert.equal(
           destination.pathname + destination.search,
           "/ambassadors/apply?lang=en",
