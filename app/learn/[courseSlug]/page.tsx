@@ -5,13 +5,32 @@ import { getStudentCourse } from "../../student-content";
 import StudentHeader from "../../student-header";
 import { getStudent } from "../../student-session";
 import CourseReviewForm from "../../course-review-form";
+import CourseCheckout from "../../courses/[courseSlug]/course-checkout";
 
 export const dynamic = "force-dynamic";
 
 export default async function LearningCoursePage({ params }: { params:Promise<{courseSlug:string}> }) {
   const student=await getStudent();if(!student)redirect("/signin");
   const {courseSlug}=await params,course=await getStudentCourse(student,courseSlug);if(!course)notFound();
-  if(!course.enrolled)return <main className="student-area" dir="rtl"><StudentHeader student={student}/><section className="content-denied"><div><span>🔒</span><h1>الكورس غير متاح لحسابك</h1><p>اشترك في الكورس أولًا علشان تفتح كل المحاضرات والاختبارات.</p><Link href={`/courses/${course.slug}`}>عرض تفاصيل الكورس · {formatEgp(calculatePrice(course).finalPrice)}</Link></div></section></main>;
+  if (!course.enrolled) {
+    const price = calculatePrice(course).finalPrice;
+    return (
+      <main className="student-area" dir="rtl">
+        <StudentHeader student={student}/>
+        <section className="content-denied">
+          <div className={price > 0 ? "course-locked-checkout" : undefined}>
+            <span aria-hidden="true">🔒</span>
+            <h1>اشترك في {course.title}</h1>
+            <p>الاشتراك يفتح لك كل المحاضرات والاختبارات.</p>
+            {price > 0 && <CourseCheckout course={course} studentId={student.id} inline />}
+            <Link href={`/courses/${course.slug}`}>
+              {price > 0 ? "عرض تفاصيل الكورس" : `عرض تفاصيل الكورس · ${formatEgp(price)}`}
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
   const courseAssignments=course.assignments.filter(item=>!item.moduleId&&!item.lessonId),courseQuizzes=course.quizzes.filter(item=>!item.moduleId&&!item.lessonId);
   return <main className="student-area" dir="rtl"><StudentHeader student={student}/>
     <section className="month-detail-hero"><div className="container"><Link href="/dashboard">← الرجوع لكورساتي</Link><small>محتوى الكورس</small><h1>{course.title}</h1><p>{course.description}</p><div className="month-price">أنجزت <b>{course.progressPercent}%</b> من الكورس</div></div></section>

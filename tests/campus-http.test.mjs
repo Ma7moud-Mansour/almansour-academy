@@ -64,10 +64,11 @@ test(
           DATABASE_URL: url.href,
           DATABASE_SSL: "disable",
           NEXT_PUBLIC_SITE_URL: origin,
+          CAMPUS_PUBLIC_URL: "http://ambassadors.example.test",
           CAMPUS_PAYOUT_KEY: randomBytes(32).toString("base64"),
           RESEND_API_KEY: "",
           RESEND_FROM_EMAIL: "",
-          TRUST_PROXY: "false",
+          TRUST_PROXY: "true",
         },
       },
     );
@@ -82,6 +83,37 @@ test(
       await new Promise((r) => setTimeout(r, 200));
     }
     assert.ok(ready, "Production server ready");
+    await t.test(
+      "the ambassador host serves the program and hands off account routes",
+      async () => {
+        const options = {
+          headers: { "X-Forwarded-Host": "ambassadors.example.test" },
+          redirect: "manual",
+        };
+        const home = await fetch(origin + "/?lang=en", options);
+        assert.equal(home.status, 200);
+        const html = await home.text();
+        assert.ok(html.includes("Turn Your Campus Connections Into Opportunities"), "The subdomain should show the program homepage");
+        const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
+        assert.equal(new URL(canonical).href, "http://ambassadors.example.test/");
+        const entry = await fetch(
+          origin + "/ambassadors/apply?lang=en",
+          options,
+        );
+        assert.equal(entry.status, 308);
+        const destination = new URL(entry.headers.get("location"));
+        assert.notEqual(destination.hostname, "ambassadors.example.test");
+        assert.equal(
+          destination.pathname + destination.search,
+          "/ambassadors/apply?lang=en",
+        );
+        const api = await fetch(origin + "/api/campus", {
+          ...options,
+          method: "POST",
+        });
+        assert.equal(api.status, 404);
+      },
+    );
     const sessions = {};
     for (const [index, role] of [
       "ambassador",
@@ -508,6 +540,84 @@ test(
             await page
               .getByRole("link", { name: "Arrange payment on WhatsApp" })
               .waitFor();
+
+            const [inlineCourse] =
+              await db`insert into courses(title,slug,description,published,status,price_piasters)
+              values('Data Structures','data-structures','QA',true,'published',60000) returning id`;
+            const detailsPath = "/courses/data-structures";
+            const guest = await browser.newPage();
+            await guest.goto(origin + detailsPath);
+            const signIn = guest.getByRole("link", {
+              name: "سجّل الدخول لاستخدام كود خصم",
+            });
+            assert.equal(
+              new URL(
+                await signIn.getAttribute("href"),
+                origin,
+              ).searchParams.get("next"),
+              detailsPath,
+            );
+            await guest.close();
+
+            await page.goto(origin + detailsPath);
+            await page
+              .getByRole("link", { name: "اطلب الاشتراك عبر واتساب" })
+              .waitFor();
+            const promo = page.getByLabel("كود خصم السفير (اختياري)");
+            const applyCode = page.getByRole("button", { name: "تطبيق الكود" });
+            const createOrder = page.getByRole("button", {
+              name: "إنشاء طلب السداد",
+            });
+            await promo.fill("INVALID");
+            await applyCode.click();
+            await page.getByText("هذا الكود غير متاح لهذا الاشتراك.").waitFor();
+            assert.equal(await createOrder.count(), 0);
+            await promo.fill(code);
+            await applyCode.click();
+            await createOrder.waitFor();
+            assert.equal(
+              await page
+                .getByRole("link", { name: "اطلب الاشتراك عبر واتساب" })
+                .count(),
+              0,
+            );
+            assert.match(
+              await page.locator(".course-enroll-card").innerText(),
+              /٥١٠/,
+            );
+            assert.equal(new URL(page.url()).pathname, detailsPath);
+            assert.ok(
+              await page.evaluate(
+                () => document.documentElement.scrollWidth <= innerWidth,
+              ),
+            );
+            await createOrder.click();
+            const whatsapp = page.getByRole("link", {
+              name: "تنسيق السداد عبر واتساب",
+            });
+            await whatsapp.waitFor();
+            const [inlineOrder] =
+              await db`select id,due,promo_code from campus_orders where course_id=${inlineCourse.id}`;
+            assert.equal(inlineOrder.due, 51000);
+            assert.equal(inlineOrder.promo_code, code);
+            assert.match(
+              new URL(await whatsapp.getAttribute("href")).searchParams.get(
+                "text",
+              ),
+              new RegExp("#" + inlineOrder.id),
+            );
+
+            await page.goto(origin + "/learn/data-structures");
+            await whatsapp.waitFor();
+            assert.equal(await promo.inputValue(), code);
+            await manager("confirm", {
+              id: inlineOrder.id,
+              amount: "510",
+              reference: "QA-INLINE",
+            });
+            await page.goto(origin + detailsPath);
+            await page.getByRole("link", { name: "متابعة الكورس" }).waitFor();
+            assert.equal(await promo.count(), 0);
             const invite = await manager("invite", {
               email: "buyer@example.test",
             });

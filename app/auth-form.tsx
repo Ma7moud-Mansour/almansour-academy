@@ -9,7 +9,7 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
   const signup = mode === "signup";
   const router = useRouter();
   const next = useSearchParams().get("next");
-  const returnTo = next && /^\/(?:ambassadors(?:\/apply)?|ambassador\/dashboard|courses\/[^/?#]+\/checkout)(?:\?[^#]*)?$/.test(next) && !next.includes("\\") ? next : "";
+  const returnTo = next && /^\/(?:ambassadors(?:\/apply)?|ambassador\/dashboard|courses\/[^/?#]+(?:\/checkout)?)(?:\?[^#]*)?$/.test(next) && !next.includes("\\") ? next : "";
   const nextQuery = returnTo ? "next=" + encodeURIComponent(returnTo) : "";
   const [show, setShow] = useState(false);
   const [message, setMessage] = useState("");

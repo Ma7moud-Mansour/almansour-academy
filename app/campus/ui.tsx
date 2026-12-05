@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import "./campus.css";
 import { levels } from "./rules";
 import { label } from "./labels";
+import { campusPublicUrl } from "./public-url";
 export function TierBadge({ index, en }: { index: number; en: boolean }) {
   return (
     <span className={"campus-tier tier-" + index}>
@@ -67,17 +68,22 @@ export function Frame({
   l,
   path,
   children,
+  academyOrigin = "",
 }: {
   l: Lang;
   path: string;
   children: ReactNode;
+  academyOrigin?: string;
 }) {
   const t = translate(l);
   return (
     <div className="campus" lang={l} dir={l === "ar" ? "rtl" : "ltr"}>
       <header className="campus-head">
         <div>
-          <Link href="/" aria-label={t("الرئيسية", "Academy home")}>
+          <Link
+            href={academyOrigin + "/"}
+            aria-label={t("الرئيسية", "Academy home")}
+          >
             <Image
               src="/almansour-logo.webp"
               width={150}
@@ -87,10 +93,12 @@ export function Frame({
             />
           </Link>
           <nav>
-            <Link href={localLink("/ambassadors", l)}>
+            <Link
+              href={localLink(campusPublicUrl()?.href ?? "/ambassadors", l)}
+            >
               {t("برنامج السفراء", "The program")}
             </Link>
-            <Link href={localLink("/ambassador/dashboard", l)}>
+            <Link href={localLink(academyOrigin + "/ambassador/dashboard", l)}>
               {t("مساحة السفير", "My workspace")}
             </Link>
             <Link

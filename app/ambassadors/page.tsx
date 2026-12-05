@@ -11,10 +11,16 @@ import {
 } from "../campus/ui";
 import { defaultTiers, type Tiers } from "../campus/rules";
 import Calculator from "./calculator";
-export const metadata = {
-  title: "سفراء المنصور | El Mansour Campus Ambassadors",
-  alternates: { canonical: "/ambassadors" },
-};
+import { campusPublicUrl } from "../campus/public-url";
+import { SITE_URL } from "../seo";
+export function generateMetadata() {
+  const url = campusPublicUrl()?.href ?? "/ambassadors";
+  return {
+    title: "سفراء المنصور | El Mansour Campus Ambassadors",
+    alternates: { canonical: url },
+    openGraph: { title: "سفراء المنصور | El Mansour Campus Ambassadors", url },
+  };
+}
 export default async function Page({
   searchParams,
 }: {
@@ -26,10 +32,16 @@ export default async function Page({
     getClient()`select * from campus_settings`,
     getClient()`select * from campus_semesters where active and starts<=now() and ends>now()`,
   ]);
+  const publicUrl = campusPublicUrl();
+  const academyOrigin = publicUrl ? SITE_URL : "";
   const tiers: Tiers = s?.tiers ?? defaultTiers,
-    apply = localLink("/ambassadors/apply", l);
+    apply = localLink(academyOrigin + "/ambassadors/apply", l);
   return (
-    <Frame l={l} path="/ambassadors">
+    <Frame
+      l={l}
+      path={publicUrl?.href ?? "/ambassadors"}
+      academyOrigin={academyOrigin}
+    >
       <div className="campus-hero">
         <section>
           <span className="campus-eyebrow">
@@ -53,7 +65,7 @@ export default async function Page({
             </Link>
             <Link
               className="campus-alt"
-              href={localLink("/ambassador/dashboard", l)}
+              href={localLink(academyOrigin + "/ambassador/dashboard", l)}
             >
               {t("دخول السفراء", "Ambassador Login")}
             </Link>

@@ -3,24 +3,31 @@ import { useState, type FormEvent } from "react";
 import { label as localize } from "@/app/campus/labels";
 import { post } from "@/app/campus/form";
 import { CONTACT_PHONE } from "@/app/seo";
+import styles from "./inline-checkout.module.css";
 export default function Checkout({
   course,
   title,
   en,
   initial,
   existing,
+  inline,
+  catalogPrice,
+  directEnrollment,
 }: {
   course: number;
   title: string;
   en: boolean;
   initial: { base: number; discount: number; due: number };
-  existing: number | null;
+  existing: { id: number; code: string | null } | null;
+  inline: boolean;
+  catalogPrice?: number;
+  directEnrollment: boolean;
 }) {
-  const [code, setCode] = useState(""),
+  const [code, setCode] = useState(existing?.code ?? ""),
     [q, setQ] = useState(initial),
     [dirty, setDirty] = useState(false),
-    [order, setOrder] = useState(existing),
-    [lastOrder, setLastOrder] = useState(existing),
+    [order, setOrder] = useState(existing?.id ?? null),
+    [lastOrder, setLastOrder] = useState(existing?.id ?? null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const f = (n: number) =>
@@ -28,9 +35,18 @@ export default function Checkout({
       style: "currency",
       currency: "EGP",
     }).format(n / 100);
+  const primaryClass = inline ? styles.primary : "campus-btn";
+  const alternateClass = inline ? styles.secondary : "campus-alt";
+  const canEnrollDirectly =
+    directEnrollment &&
+    !dirty &&
+    !lastOrder &&
+    !code.trim() &&
+    q.discount === 0 &&
+    q.due > 0;
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy || order || (!dirty && !q.due)) return;
+    if (busy || order || canEnrollDirectly || (!dirty && !q.due)) return;
     if (
       !dirty &&
       lastOrder &&
@@ -72,14 +88,16 @@ export default function Checkout({
     }
   }
   return (
-    <section className="campus-panel">
-      <h2>{title}</h2>
-      <form className="campus-form" onSubmit={submit}>
+    <section className={inline ? styles.checkout : "campus-panel"}>
+      {!inline && <h2>{title}</h2>}
+      <form className={inline ? styles.form : "campus-form"} onSubmit={submit}>
         <label>
-          {en ? "Ambassador promo code (optional)" : "كود السفير (اختياري)"}
+          {en ? "Ambassador promo code (optional)" : "كود خصم السفير (اختياري)"}
           <input
             dir="ltr"
             autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
             maxLength={32}
             disabled={busy}
             value={code}
@@ -90,23 +108,39 @@ export default function Checkout({
             }}
           />
         </label>
-        {!dirty && (
-          <dl className="campus-metrics">
-            {[
-              [en ? "Course price" : "سعر الكورس", q.base],
-              [en ? "Ambassador discount" : "خصم السفير", q.discount],
-              [en ? "Amount due" : "المبلغ المستحق", q.due],
-            ].map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{f(Number(v))}</dd>
+        <div aria-live="polite">
+          {!dirty && (
+            <dl className={inline ? styles.totals : "campus-metrics"}>
+              {catalogPrice !== undefined && catalogPrice > q.base && (
+                <div>
+                  <dt>السعر قبل عروض الكورس</dt>
+                  <dd>
+                    <s>{f(catalogPrice)}</s>
+                  </dd>
+                </div>
+              )}
+              {(!inline || q.discount > 0) && (
+                <>
+                  <div>
+                    <dt>{en ? "Course price" : "سعر الكورس"}</dt>
+                    <dd>{f(q.base)}</dd>
+                  </div>
+                  <div>
+                    <dt>{en ? "Ambassador discount" : "خصم السفير"}</dt>
+                    <dd>{f(q.discount)}</dd>
+                  </div>
+                </>
+              )}
+              <div>
+                <dt>{en ? "Amount due" : "المبلغ المستحق"}</dt>
+                <dd>{f(q.due)}</dd>
               </div>
-            ))}
-          </dl>
-        )}
+            </dl>
+          )}
+        </div>
         {!order && !dirty && q.due === 0 && (
           <a
-            className="campus-alt"
+            className={alternateClass}
             href={
               "https://wa.me/" +
               CONTACT_PHONE.slice(1) +
@@ -119,28 +153,40 @@ export default function Checkout({
               : "تواصل مع الإدارة لتفعيل الاشتراك المجاني"}
           </a>
         )}
-        {!order && (dirty || q.due > 0) && (
-          <button className="campus-btn" disabled={busy}>
+        {!order && !canEnrollDirectly && (dirty || q.due > 0) && (
+          <button className={primaryClass} disabled={busy}>
             {busy
               ? "…"
               : dirty
                 ? en
                   ? "Check price"
-                  : "تحقق من السعر"
+                  : code.trim()
+                    ? "تطبيق الكود"
+                    : "تحديث السعر"
                 : en
                   ? "Create payment order"
                   : "إنشاء طلب السداد"}
           </button>
         )}
+        {canEnrollDirectly && (
+          <a
+            className={primaryClass}
+            href={`https://wa.me/${CONTACT_PHONE.slice(1)}?text=${encodeURIComponent(`أريد الاشتراك في كورس ${title}`)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            اطلب الاشتراك عبر واتساب
+          </a>
+        )}
         {error && (
-          <p role="alert" className="campus-error">
+          <p role="alert" className={inline ? styles.error : "campus-error"}>
             {localize(error, en)}
           </p>
         )}
       </form>
       {order && (
-        <div role="status">
-          <h3>
+        <div className={inline ? styles.order : undefined}>
+          <h3 role="status">
             {en ? "Order" : "طلب رقم"} #{order}
           </h3>
           <p>
@@ -149,7 +195,7 @@ export default function Checkout({
               : "تواصل مع الأكاديمية لتنسيق السداد. تُفعّل الإدارة الكورس بعد مطابقة الإيصال والمبلغ. يسري الطلب لمدة ٢٤ ساعة أو حتى نهاية الحملة."}
           </p>
           <a
-            className="campus-btn"
+            className={primaryClass}
             href={`https://wa.me/${CONTACT_PHONE.replace("+", "")}?text=${encodeURIComponent(`طلب سداد #${order} · ${title} · EGP ${(q.due / 100).toFixed(2)}`)}`}
             target="_blank"
             rel="noreferrer"

@@ -8,6 +8,7 @@ This module runs inside the academy's Next.js App Router. It uses the existing P
 | --- | --- |
 | `/ambassadors` | Public program, terms, semester tiers and progressive earnings estimate |
 | `/ambassadors/apply` | Application, review status and invitation acceptance |
+| `/courses/[courseSlug]` | Course details with an inline promo field, price review and payment order for signed-in students |
 | `/courses/[courseSlug]/checkout` | Student price review, payment order and WhatsApp handoff |
 | `/ambassador/dashboard` | Personal referrals, performance, sales, ledger, withdrawals, kit, rankings, awards, notices, settings and support |
 | `/control/ambassadors` | Program administration inside the existing control workspace |
@@ -25,6 +26,7 @@ Use Node.js 22.13+ and PostgreSQL 15+. Set the database variables for the applic
 | --- | --- |
 | `DATABASE_URL`, `DATABASE_SSL` | Academy PostgreSQL connection and TLS mode |
 | `NEXT_PUBLIC_SITE_URL` | Canonical HTTPS academy origin. Set before building for referral links and verification QR codes. |
+| `CAMPUS_PUBLIC_URL` | Optional origin for the public program homepage, such as `https://ambassadors.elmansour.online`. Application, sign-in, dashboard and checkout use the academy origin. |
 | `CAMPUS_PAYOUT_KEY` | 32 cryptographically random bytes encoded as base64. Required to submit and reveal payout destinations. Keep a protected backup separate from database backups. |
 | `AUTH_CODE_SECRET`, `ADMIN_BOOTSTRAP_*` | Existing academy verification and first-manager setup |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Optional program status email. New student registration uses the academy's existing email verification. |

@@ -130,5 +130,5 @@ footer{background:var(--navy2);color:white;padding-top:60px}.footer-grid{display
 @media(max-width:600px){.account-hero{padding-top:38px}.account-hero h1{font-size:31px}.account-card{padding:20px 16px}.account-card form{grid-template-columns:1fr}.account-card .wide-field{grid-column:auto}.session-control{align-items:flex-start;flex-direction:column}.session-control button{width:100%}.float-card small,.next small,.cta-white small,.terms{font-size:11px}.results-grid header>span,.results-grid article>div span{font-size:11px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
-.course-enroll-card > a.course-checkout {background:var(--navy);color:white}
-.course-enroll-card > a.course-checkout + a {background:transparent;color:var(--navy);border:1px solid var(--line);margin-top:8px}
+.course-enroll-card > a.course-promo-signin {background:transparent;color:var(--navy);border:1px solid var(--line);margin-top:8px}
+.content-denied > .course-locked-checkout {padding:clamp(20px, 5vw, 40px)}

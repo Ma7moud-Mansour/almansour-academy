@@ -1,0 +1,101 @@
+.checkout {
+  margin-block: 16px;
+  text-align: start;
+}
+
+.form,
+.form label,
+.order {
+  display: grid;
+  gap: 10px;
+}
+
+.form label {
+  gap: 5px;
+  font-weight: 700;
+}
+
+.form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  background: white;
+}
+
+.totals {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+
+.totals div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.totals dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.totals div:last-child {
+  padding-block: 7px;
+  border-block-start: 1px solid var(--line);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.checkout .primary,
+.checkout .secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--navy);
+  border-radius: 8px;
+  background: var(--navy);
+  color: white;
+  font-size: 1rem;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+}
+
+.checkout .secondary {
+  background: white;
+  color: var(--navy);
+}
+
+.primary:disabled {
+  opacity: 0.65;
+}
+
+.checkout :is(input, button, a):focus-visible {
+  outline: 3px solid #a85f00;
+  outline-offset: 2px;
+}
+
+.order {
+  margin-block-start: 12px;
+}
+
+.order h3,
+.checkout .order p,
+.checkout .error {
+  margin: 0;
+}
+
+.checkout .order p {
+  color: #445975;
+}
+
+.checkout .error {
+  color: #9c2424;
+}

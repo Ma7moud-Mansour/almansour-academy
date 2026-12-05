@@ -1,10 +1,7 @@
-import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getStudent } from "@/app/student-session";
 import { getPublicCourse } from "@/app/public-content";
 import { canAccessCourse } from "@/app/student-content";
-import { getClient } from "@/db";
-import { quote } from "@/app/campus/finance";
 import {
   Frame,
   language,
@@ -12,7 +9,7 @@ import {
   translate,
   type Query,
 } from "@/app/campus/ui";
-import Checkout from "./client";
+import CourseCheckout from "../course-checkout";
 export const metadata = { robots: { index: false, follow: false } };
 export default async function Page({
   params,
@@ -32,28 +29,10 @@ export default async function Page({
   if (!course) notFound();
   if (await canAccessCourse(student, course.id))
     redirect("/learn/" + course.slug);
-  const raw = (await cookies()).get("campus_click")?.value,
-    click =
-      raw && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(raw)
-        ? raw
-        : null;
-  const [existing] =
-    await getClient()`select id,base,discount,due from campus_orders where student_id=${student.id} and course_id=${course.id} and status='pending' and expires>now()`;
-  const q =
-    existing ??
-    (await getClient().begin((tx) =>
-      quote(tx, student.id, course.id, "", click),
-    ));
   return (
     <Frame l={l} path={path}>
       <h1>{t("طلب الاشتراك", "Course checkout")}</h1>
-      <Checkout
-        en={l === "en"}
-        title={course.title}
-        course={course.id}
-        existing={existing?.id ?? null}
-        initial={{ base: q.base, due: q.due, discount: q.discount }}
-      />
+      <CourseCheckout en={l === "en"} course={course} studentId={student.id} />
     </Frame>
   );
 }
