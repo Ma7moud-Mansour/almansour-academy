@@ -30,6 +30,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/almansour_ci
       DATABASE_SSL: disable
+      CAMPUS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/almansour_ci
       NEXT_PUBLIC_SITE_URL: https://elmansour.online
       AUTH_CODE_SECRET: ci-only-secret-that-is-longer-than-thirty-two-characters
       TRUST_PROXY: "false"
@@ -44,3 +45,4 @@ jobs:
       - run: npm run db:migrate
       - run: npm run db:check
       - run: npm run build
+      - run: npm run test:campus:http

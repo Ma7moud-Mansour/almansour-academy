@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { EGYPTIAN_UNIVERSITIES, STUDY_YEARS } from "./student-profile";
 
 export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
   const signup = mode === "signup";
   const router = useRouter();
+  const next = useSearchParams().get("next");
+  const returnTo = next && /^\/(?:ambassadors(?:\/apply)?|ambassador\/dashboard|courses\/[^/?#]+\/checkout)(?:\?[^#]*)?$/.test(next) && !next.includes("\\") ? next : "";
+  const nextQuery = returnTo ? "next=" + encodeURIComponent(returnTo) : "";
   const [show, setShow] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -29,7 +32,7 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
       setMessage(`${data.message} ✓`);
       if (signup && data.verificationRequired && data.email) setVerificationEmail(data.email);
       if (!signup) {
-        router.replace("/");
+        router.replace(returnTo || "/");
         router.refresh();
       }
     } catch (cause) {
@@ -46,7 +49,7 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
       const response = await fetch("/api/auth/verify-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: verificationEmail, code }) });
       const data = await response.json() as { message?: string; error?: string };
       if (!response.ok) throw new Error(data.error || "تعذر تأكيد البريد");
-      router.replace("/signin?verified=1");
+      router.replace("/signin?verified=1" + (nextQuery ? "&" + nextQuery : ""));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "حدث خطأ غير متوقع"); }
     finally { setLoading(false); }
   };
@@ -137,7 +140,7 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
             {message && <p className="success-message" role="status">{message}</p>}
             {error && <p className="error-message" role="alert">{error}</p>}
           </form>}
-          <div className="auth-switch">{signup ? "عندك حساب بالفعل؟" : "لسه معندكش حساب؟"} <Link href={signup ? "/signin" : "/signup"}>{signup ? "سجّل دخول" : "اعمل حساب جديد"}</Link></div>
+          <div className="auth-switch">{signup ? "عندك حساب بالفعل؟" : "لسه معندكش حساب؟"} <Link href={(signup ? "/signin" : "/signup") + (nextQuery ? "?" + nextQuery : "")}>{signup ? "سجّل دخول" : "اعمل حساب جديد"}</Link></div>
           <p className="terms">بالمتابعة أنت موافق على <Link href="/terms">شروط الاستخدام</Link> و<Link href="/privacy">سياسة الخصوصية</Link>.</p>
         </div>
       </section>

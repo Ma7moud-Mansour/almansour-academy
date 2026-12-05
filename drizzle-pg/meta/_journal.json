@@ -71,6 +71,41 @@
       "when": 1786330855065,
       "tag": "0009_production_query_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796345439460,
+      "tag": "0010_campus_ambassadors",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796345593144,
+      "tag": "0011_campus_resources",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796346385049,
+      "tag": "0012_campus_ledger_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796346702669,
+      "tag": "0013_campus_reward_fulfillment",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796440838218,
+      "tag": "0014_campus_order_attribution",
+      "breakpoints": true
     }
   ]
 }

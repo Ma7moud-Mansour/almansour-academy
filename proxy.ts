@@ -4,6 +4,14 @@ const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const MAX_API_BODY_BYTES = 512 * 1024;
 
 export function proxy(request: NextRequest) {
+  const referral = request.nextUrl.searchParams.get("ref");
+  const course = /^\/courses\/([^/]+)$/.exec(request.nextUrl.pathname);
+  if (request.method === "GET" && referral && (request.nextUrl.pathname === "/" || course)) {
+    const link = new URL("/api/campus/ref", request.url);
+    link.searchParams.set("code", referral);
+    if (course) link.searchParams.set("course", decodeURIComponent(course[1]));
+    return NextResponse.redirect(link, { status: 307, headers: { "Cache-Control": "no-store" } });
+  }
   if (request.nextUrl.pathname.startsWith("/api/") && UNSAFE_METHODS.has(request.method)) {
     const contentLength = Number(request.headers.get("content-length"));
     if (Number.isFinite(contentLength) && contentLength > MAX_API_BODY_BYTES) {

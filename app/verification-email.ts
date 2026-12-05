@@ -33,6 +33,11 @@ export async function sendPasswordResetEmail(email: string, fullName: string, co
   return sendCodeEmail(email, "كود إعادة تعيين كلمة المرور", passwordResetEmailHtml(fullName, code), `أهلاً ${fullName}، كود إعادة تعيين كلمة المرور هو: ${code}. الكود صالح لمدة ${CODE_TTL_MINUTES} دقائق.`);
 }
 
+export async function sendCampusEmail(email: string, status: string) {
+  const message = "Campus ambassador application · " + status;
+  return sendCodeEmail(email, message, "<p>" + escapeHtml(message) + "</p>", message);
+}
+
 async function sendCodeEmail(email: string, subject: string, html: string, text: string) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM_EMAIL;

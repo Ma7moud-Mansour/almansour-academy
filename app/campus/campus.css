@@ -1,0 +1,457 @@
+.campus,
+.campus-admin {
+  font-family: Tajawal, Arial, sans-serif;
+  color: var(--navy);
+  line-height: 1.55;
+}
+.campus {
+  min-height: 100vh;
+  background: var(--cream);
+}
+.campus-main,
+.campus-head > div {
+  width: min(1120px, calc(100% - 40px));
+  margin: auto;
+}
+.campus-head {
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+.campus-head > div,
+.campus-head nav,
+.campus-actions,
+.campus-tabs,
+.campus-pager {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.campus-head > div {
+  justify-content: space-between;
+  padding-block: 15px;
+}
+.campus-head img {
+  object-fit: contain;
+}
+.campus a,
+.campus-admin a {
+  text-underline-offset: 4px;
+}
+.campus-head a,
+.campus-tabs a {
+  font-weight: 700;
+  text-decoration: none;
+}
+.campus-main {
+  padding-block: 36px 80px;
+}
+.campus h1,
+.campus-admin h1 {
+  font-size: clamp(2rem, 5vw, 4.4rem);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin: 0.3em 0;
+}
+.campus h2,
+.campus-admin h2 {
+  font-size: clamp(1.45rem, 3vw, 2.15rem);
+  font-weight: 800;
+  margin: 0.55em 0;
+}
+.campus h3,
+.campus-admin h3 {
+  font-size: 1.17rem;
+  font-weight: 700;
+}
+.campus-hero {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  align-items: center;
+  gap: clamp(24px, 5vw, 80px);
+  padding-block: 36px 58px;
+}
+.campus-hero p,
+.campus-intro {
+  font-size: 1.15rem;
+  max-width: 59ch;
+  color: #445975;
+  margin-block: 16px;
+}
+.campus-eyebrow {
+  font-weight: 800;
+  color: #875000;
+}
+.campus-btn,
+.campus a.campus-btn,
+.campus-admin .campus-btn,
+.campus-alt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 19px;
+  border: 1px solid var(--navy);
+  border-radius: 7px;
+  background: var(--navy);
+  color: white;
+  font-weight: 700;
+  text-decoration: none;
+  min-height: 44px;
+}
+.campus-alt {
+  color: var(--navy);
+  background: transparent;
+}
+.campus-btn:hover,
+.campus-alt:hover {
+  filter: brightness(1.15);
+}
+.campus-btn:disabled {
+  opacity: 0.65;
+}
+.campus a:focus-visible,
+.campus button:focus-visible,
+.campus input:focus-visible,
+.campus select:focus-visible,
+.campus textarea:focus-visible,
+.campus summary:focus-visible {
+  outline: 3px solid #a85f00;
+  outline-offset: 3px;
+}
+.campus-card,
+.campus-admin details,
+.campus-panel {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: clamp(16px, 3vw, 32px);
+  margin-block: 16px;
+}
+.campus-calc {
+  background: var(--navy2);
+  color: white;
+  border-radius: 12px;
+  padding: clamp(20px, 3vw, 36px);
+  border-block-start: 5px solid var(--orange);
+}
+.campus-calc output {
+  display: block;
+  font-weight: 800;
+  font-size: 2.3rem;
+  color: #ffd188;
+}
+.campus-calc input {
+  color: var(--navy);
+}
+.campus-grid,
+.campus-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 14px;
+}
+.campus-metrics {
+  margin-block: 22px;
+}
+.campus-metrics > div {
+  padding: 16px;
+  background: white;
+  border-block-start: 2px solid #c1cad8;
+}
+.campus-metrics dd {
+  font-size: 1.65rem;
+  font-weight: 800;
+  margin: 0;
+}
+.campus-form {
+  display: grid;
+  gap: 14px;
+  max-width: 650px;
+  margin-block: 12px;
+}
+.campus label,
+.campus-admin label {
+  display: grid;
+  gap: 5px;
+  font-weight: 700;
+}
+.campus input:not([type="checkbox"]),
+.campus select,
+.campus textarea,
+.campus-admin input:not([type="checkbox"]),
+.campus-admin select,
+.campus-admin textarea {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--navy);
+  background: white;
+  border: 1px solid #9aa9bb;
+  padding: 9px 12px;
+  border-radius: 6px;
+}
+.campus input[type="checkbox"],
+.campus-admin input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--navy);
+}
+.campus label:has(input[type="checkbox"]),
+.campus-admin label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.campus-form button {
+  justify-self: start;
+}
+.campus-tabs {
+  gap: 4px;
+  border-block: 1px solid var(--line);
+  padding-block: 10px;
+  margin-block: 20px;
+}
+.campus-tabs a,
+.campus-link {
+  padding: 7px 12px;
+  border-radius: 5px;
+}
+.campus-tabs [aria-current="page"] {
+  background: var(--navy);
+  color: white;
+}
+.campus-link {
+  text-decoration: underline;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.campus table,
+.campus-admin table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.campus-table {
+  overflow-x: auto;
+}
+.campus-table th,
+.campus-table td {
+  text-align: start;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.campus-table th {
+  color: #4a607a;
+  background: #f4f6f8;
+}
+.campus-result,
+.campus-error,
+.campus-empty {
+  padding: 12px;
+  overflow-wrap: anywhere;
+  border-inline-start: 3px solid #45826e;
+  background: #edf6f0;
+}
+.campus-error {
+  background: #ffeded;
+  border-color: #a93636;
+}
+.campus-empty {
+  background: #f0f3f7;
+  border-color: #90a2ba;
+}
+.campus-block {
+  padding-block: 32px;
+  border-block-start: 1px solid var(--line);
+}
+.campus ol,
+.campus ul {
+  padding-inline-start: 22px;
+  list-style: revert;
+}
+.campus details,
+.campus-admin details {
+  border-bottom: 1px solid var(--line);
+  padding-block: 12px;
+}
+.campus summary,
+.campus-admin summary {
+  cursor: pointer;
+  font-weight: 800;
+}
+.campus-chart {
+  display: flex;
+  gap: 6px;
+  align-items: end;
+  height: 110px;
+  border-block-end: 1px solid var(--line);
+  margin: 12px 0;
+}
+.campus-chart i {
+  display: block;
+  flex: 1;
+  background: #a76412;
+  min-width: 1px;
+}
+.campus-pager {
+  margin-block: 16px;
+}
+.campus-pager a {
+  padding: 5px;
+}
+.campus progress {
+  width: min(100%, 420px);
+  appearance: none;
+  height: 8px;
+  border: none;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #e4e9ef;
+}
+.campus progress::-webkit-progress-bar {
+  background: #e4e9ef;
+}
+.campus progress::-webkit-progress-value {
+  background: #ac6210;
+}
+.campus progress::-moz-progress-bar {
+  background: #ac6210;
+}
+.campus-main:has(.campus-tabs) h1,
+.campus-admin h1 {
+  font-size: clamp(2rem, 3vw, 3rem);
+}
+.campus-tabs details {
+  display: none;
+}
+@media (min-width: 950px) {
+  .campus-main > .campus-metrics:has(> div:nth-child(8)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.campus-admin pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.campus img {
+  max-width: 100%;
+  height: auto;
+}
+.campus-address,
+.campus-link,
+.campus-result,
+.campus code {
+  overflow-wrap: anywhere;
+}
+.campus-card p,
+.campus-panel p {
+  margin-block: 8px;
+}
+@media (max-width: 760px) {
+  .campus-hero {
+    grid-template-columns: 1fr;
+    padding-block: 12px 30px;
+  }
+  .campus-head > div {
+    gap: 6px;
+  }
+  .campus-head nav {
+    gap: 10px;
+    font-size: 0.88rem;
+  }
+  .campus-head img {
+    width: 108px;
+  }
+  .campus-main,
+  .campus-head > div {
+    width: calc(100% - 28px);
+  }
+  .campus-tabs > a {
+    display: none;
+  }
+  .campus-tabs details {
+    display: block;
+    width: 100%;
+    padding: 10px 14px;
+    margin: 0;
+    border: 1px solid var(--line);
+    background: white;
+    border-radius: 6px;
+  }
+  .campus-tabs details a {
+    display: block;
+    min-height: 44px;
+  }
+  .campus-tabs details[open] summary {
+    margin-bottom: 8px;
+  }
+  .campus-metrics dd {
+    overflow-wrap: anywhere;
+  }
+  .campus-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .campus-metrics dd {
+    font-size: 1.25rem;
+  }
+  .campus-hero h1 {
+    font-size: 2.55rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .campus-btn,
+  .campus-alt {
+    transition: filter 0.15s;
+  }
+}
+@media print {
+  .campus-head,
+  .campus-actions,
+  .campus-tabs {
+    display: none;
+  }
+  .campus {
+    background: white;
+  }
+}
+
+.campus-skeleton {
+  display: grid;
+  gap: 20px;
+  padding-block: 60px;
+}
+.campus-skeleton span {
+  display: block;
+  height: 48px;
+  background: #e4e9ef;
+  border-radius: 6px;
+}
+.campus-skeleton span:first-child {
+  width: 52%;
+}
+.campus-skeleton span:last-child {
+  height: 140px;
+}
+.campus-tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  font-weight: 800;
+}
+.campus-tier::before {
+  content: "";
+  width: 0.63em;
+  height: 0.63em;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: #97613a;
+}
+.tier-1::before {
+  background: #7a8898;
+}
+.tier-2::before {
+  background: #bd861c;
+}
+.tier-3::before {
+  background: #197780;
+}

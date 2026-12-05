@@ -6,6 +6,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "campus:release": "node --experimental-strip-types scripts/release-campus-earnings.mts",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -13,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit && npm run typecheck && npm run lint",
     "test:unit": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:campus:http": "node --test tests/campus-http.test.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:check": "node scripts/db-check.mjs",
@@ -24,17 +26,22 @@
     "drizzle-orm": "0.45.2",
     "next": "16.3.0",
     "postgres": "^3.4.9",
+    "qrcode": "^1.5.4",
     "react": "19.2.6",
-    "react-dom": "19.2.6"
+    "react-dom": "19.2.6",
+    "sharp": "0.35.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.2.1",
     "@types/node": "22.19.19",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
+    "axe-core": "4.14.1",
     "drizzle-kit": "0.31.10",
     "eslint": "9.39.4",
     "eslint-config-next": "16.3.0",
+    "playwright-core": "1.65.2",
     "tailwindcss": "4.2.1",
     "typescript": "5.9.3"
   },

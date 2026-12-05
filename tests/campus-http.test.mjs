@@ -1,0 +1,529 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID, createHash } from "node:crypto";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import net from "node:net";
+import postgres from "postgres";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+
+test(
+  "Campus workflows through the production HTTP server",
+  { timeout: 180000 },
+  async (t) => {
+    const url = new URL(process.env.CAMPUS_TEST_DATABASE_URL ?? "");
+    assert.ok(
+      ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname),
+      "Use a local disposable test server.",
+    );
+    const root = postgres(url.href, { max: 1 }),
+      name = "campus_http_" + randomUUID().replaceAll("-", "");
+    await root`create database ${root(name)}`;
+    url.pathname = "/" + name;
+    const db = postgres(url.href, { max: 2, onnotice: () => {} }),
+      migration = postgres(url.href, { max: 1, onnotice: () => {} });
+    let child;
+    t.after(async () => {
+      if (child && child.exitCode === null && child.signalCode === null) {
+        const closed = once(child, "exit");
+        child.kill();
+        await closed;
+      }
+      await db.end();
+      await root`drop database ${root(name)} with (force)`;
+      await root.end();
+    });
+    try {
+      await migrate(drizzle(migration), { migrationsFolder: "./drizzle-pg" });
+    } finally {
+      await migration.end();
+    }
+    const probe = net.createServer();
+    probe.listen(0, "127.0.0.1");
+    await once(probe, "listening");
+    const port = probe.address().port;
+    await new Promise((resolve) => probe.close(resolve));
+    const origin = "http://127.0.0.1:" + port;
+    child = spawn(
+      process.execPath,
+      [
+        "node_modules/next/dist/bin/next",
+        "start",
+        "--hostname",
+        "127.0.0.1",
+        "--port",
+        String(port),
+      ],
+      {
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+        env: {
+          ...process.env,
+          NODE_ENV: "production",
+          DATABASE_URL: url.href,
+          DATABASE_SSL: "disable",
+          NEXT_PUBLIC_SITE_URL: origin,
+          CAMPUS_PAYOUT_KEY: randomBytes(32).toString("base64"),
+          RESEND_API_KEY: "",
+          RESEND_FROM_EMAIL: "",
+          TRUST_PROXY: "false",
+        },
+      },
+    );
+    child.stdout.resume();
+    child.stderr.on("data", (v) => process.stderr.write(v));
+    let ready = false;
+    for (let i = 0; i < 100; i++) {
+      try {
+        ready = (await fetch(origin + "/api/health")).ok;
+      } catch {}
+      if (ready) break;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.ok(ready, "Production server ready");
+    const sessions = {};
+    for (const [index, role] of [
+      "ambassador",
+      "buyer",
+      "admin",
+      "instructor",
+    ].entries()) {
+      const token = randomBytes(32).toString("base64url"),
+        hash = createHash("sha256").update(token).digest("base64url");
+      const admin = index >= 2;
+      const [user] = admin
+        ? await db`insert into admins(full_name,email,role,password_hash,password_salt) values(${role},${role + "@example.test"},${role},'x','x') returning id`
+        : await db`insert into students(full_name,email,phone,study_year,faculty,university,password_hash,password_salt) values(${role},${role + "@example.test"},${"0100000000" + index},1,'Engineering','Test campus','x','x') returning id`;
+      if (admin)
+        await db`insert into admin_sessions(admin_id,token_hash,expires_at) values(${user.id},${hash},now()+interval '1 hour')`;
+      else
+        await db`insert into student_sessions(student_id,token_hash,expires_at) values(${user.id},${hash},now()+interval '1 hour')`;
+      sessions[role] = {
+        cookie: (admin ? "admin_session" : "student_session") + "=" + token,
+        id: user.id,
+      };
+    }
+    const [c] =
+      await db`insert into courses(title,slug,description,published,status,price_piasters) values('Algorithms','algorithms','Campus QA',true,'published',60000) returning id`;
+    async function api(role, body, status = 200, admin = false) {
+      const res = await fetch(
+        origin + (admin ? "/api/admin/campus" : "/api/campus"),
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Cookie: sessions[role]?.cookie ?? "",
+          },
+          body: JSON.stringify(body),
+        },
+      );
+      const data = await res.json();
+      assert.equal(res.status, status, JSON.stringify(data));
+      return data;
+    }
+    const manager = (action, body) =>
+      api("admin", { action, reason: "QA reconciliation", ...body }, 200, true);
+    let code, order;
+    await t.test(
+      "role checks, enrollment, application approval and server-priced checkout",
+      async () => {
+        await api("", { action: "order" }, 401);
+        await api("buyer", { action: "policy" }, 401, true);
+        await api("instructor", { action: "policy" }, 403, true);
+        await api(
+          "buyer",
+          {
+            action: "withdraw",
+            amount: 9999,
+            method: "vodafone",
+            destination: "01012345678",
+            key: randomUUID(),
+            confirm: "yes",
+            studentId: sessions.ambassador.id,
+          },
+          400,
+        );
+        await manager("semester", {
+          name: "QA semester",
+          start: "2020-01-01",
+          end: "2099-01-01",
+          active: "yes",
+          silver: 10,
+          gold: 25,
+          diamond: 50,
+          rate0: 10,
+          rate1: 15,
+          rate2: 20,
+          rate3: 25,
+        });
+        await manager("policy", {
+          price: 600,
+          discount: 15,
+          days: 30,
+          hold: 0,
+          minimum: 20,
+          schedule: 14,
+          threshold: 1,
+        });
+        await api("ambassador", {
+          action: "apply",
+          terms: "yes",
+          channels: "Campus group",
+          motivation: "Help students",
+          whatsapp: "01012345678",
+        });
+        await manager("review", {
+          id: sessions.ambassador.id,
+          status: "approved",
+        });
+        await manager("reward", {
+          title: "Semester distinction",
+          threshold: 1,
+          bonus: 10,
+          promote: "yes",
+          active: "yes",
+        });
+        const [p] = await db`select code from campus_profiles`;
+        code = p.code;
+        const capture = await fetch(origin + "/?ref=" + code, {
+          redirect: "manual",
+        });
+        assert.equal(capture.status, 307);
+        const click = await fetch(
+          new URL(capture.headers.get("location"), origin),
+          { redirect: "manual" },
+        );
+        assert.equal(click.status, 303);
+        assert.match(click.headers.get("set-cookie"), /campus_click=/);
+        sessions.buyer.cookie +=
+          "; " + click.headers.get("set-cookie").split(";")[0];
+        const q = await api("buyer", {
+          action: "quote",
+          course: c.id,
+          code,
+          price: 1,
+          discount: 100,
+        });
+        assert.equal(q.due, 51000);
+        await api(
+          "buyer",
+          { action: "order", course: c.id, code, expected: 1 },
+          400,
+        );
+        ({ order } = await api("buyer", {
+          action: "order",
+          course: c.id,
+          code,
+          expected: q.due,
+        }));
+        const [tracked] =
+          await db`select promo_code,click_id from campus_orders where id=${order}`;
+        assert.equal(tracked.promo_code, code);
+        assert.ok(tracked.click_id);
+        await manager("confirm", {
+          id: order,
+          amount: "510",
+          reference: "QA-RECEIPT",
+        });
+        await manager("confirm", {
+          id: order,
+          amount: "510",
+          reference: "QA-RECEIPT",
+        });
+        const learn = await fetch(origin + "/learn/algorithms", {
+          headers: { Cookie: sessions.buyer.cookie },
+        });
+        assert.equal(learn.status, 200);
+        assert.match(await learn.text(), /Algorithms/);
+      },
+    );
+    await t.test(
+      "withdrawal, masked history, settlement, certificate, refund and scoped exports",
+      async () => {
+        const { withdrawal } = await api("ambassador", {
+          action: "withdraw",
+          amount: 51,
+          method: "vodafone",
+          destination: "01012345678",
+          confirm: "yes",
+          key: randomUUID(),
+        });
+        await api("buyer", { action: "cancel", id: withdrawal }, 400);
+        for (const status of ["approved", "processing", "paid"])
+          await manager("withdrawal", {
+            id: withdrawal,
+            status,
+            reference: "QA-PAYOUT",
+            proof: "QA receipt on file",
+          });
+        await manager("certificate", {
+          id: sessions.ambassador.id,
+          semester: 1,
+        });
+        const [cert] = await db`select id from campus_certificates`;
+        assert.equal(
+          (await fetch(origin + "/ambassadors/verify/" + cert.id)).status,
+          200,
+        );
+        const report = await fetch(origin + "/api/campus/report", {
+          headers: { Cookie: sessions.ambassador.cookie },
+        });
+        const text = await report.text();
+        assert.equal(report.status, 200);
+        assert.match(text, /Algorithms/);
+        assert.doesNotMatch(text, /buyer@example|0100000000/);
+        assert.equal(
+          (
+            await fetch(origin + "/api/campus/report?scope=admin", {
+              headers: { Cookie: sessions.buyer.cookie },
+            })
+          ).status,
+          401,
+        );
+        assert.equal(
+          (
+            await fetch(origin + "/api/campus/report", {
+              headers: { Cookie: sessions.buyer.cookie },
+            })
+          ).status,
+          403,
+        );
+        await manager("refund", {
+          id: order,
+          amount: "255",
+          reference: "QA-REFUND",
+        });
+        const [w] =
+          await db`select sum(available)::int available,sum(withdrawn)::int withdrawn from campus_ledger`;
+        assert.equal(w.available, -2550);
+        assert.equal(w.withdrawn, 5100);
+      },
+    );
+    await t.test("portal and admin modules render with live data", async () => {
+      await manager("university", {
+        name: "Test campus",
+        faculties: "Engineering, Arts",
+      });
+      const [award] = await db`select id from campus_awards where bonus=1000`;
+      await manager("fulfill", { id: award.id });
+      await api(
+        "admin",
+        { action: "fulfill", id: award.id, reason: "Retry" },
+        400,
+        true,
+      );
+      assert.equal(
+        (
+          await db`select count(*)::int n from campus_ledger where kind='bonus'`
+        )[0].n,
+        1,
+      );
+      const sharp = (await import("sharp")).default;
+      const img = await sharp({
+        create: { width: 8, height: 8, channels: 3, background: "#082759" },
+      })
+        .png()
+        .toBuffer();
+      await manager("asset", {
+        title: "Campus poster",
+        category: "poster",
+        body: "Use {code}",
+        published: "yes",
+        image: img.toString("base64"),
+      });
+      const [asset] =
+        await db`select * from campus_assets where title='Campus poster'`;
+      assert.equal(
+        (
+          await fetch(origin + asset.url, {
+            headers: { Cookie: sessions.buyer.cookie },
+          })
+        ).status,
+        404,
+      );
+      assert.equal(
+        (
+          await fetch(origin + asset.url, {
+            headers: { Cookie: sessions.ambassador.cookie },
+          })
+        ).headers.get("content-type"),
+        "image/webp",
+      );
+      for (const [role, path, tabs] of [
+        [
+          "ambassador",
+          "/ambassador/dashboard",
+          [
+            "overview",
+            "referrals",
+            "sales",
+            "earnings",
+            "withdrawals",
+            "kit",
+            "board",
+            "awards",
+            "notifications",
+            "profile",
+            "help",
+          ],
+        ],
+        [
+          "admin",
+          "/control/ambassadors",
+          ["overview", "people", "orders", "wallet", "policy", "resources"],
+        ],
+      ]) {
+        for (const tab of tabs) {
+          const res = await fetch(origin + path + "?lang=en&tab=" + tab, {
+            headers: { Cookie: sessions[role].cookie },
+          });
+          const html = await res.text();
+          assert.equal(res.status, 200, tab);
+          assert.ok(html.includes("campus-tabs"), tab);
+          if (tab === "policy") assert.match(html, /value="2020-01-01"/);
+          assert.doesNotMatch(
+            html,
+            /NEXT_HTTP_ERROR_FALLBACK;500|حصل خطأ غير متوقع<\/h1>/,
+            tab,
+          );
+        }
+      }
+    });
+    if (process.env.CAMPUS_BROWSER_PATH)
+      await t.test(
+        "responsive bilingual UI, calculator, keyboard and accessibility",
+        async () => {
+          const { chromium } = await import("playwright-core");
+          const browser = await chromium.launch({
+            executablePath: process.env.CAMPUS_BROWSER_PATH,
+            headless: true,
+          });
+          try {
+            const context = await browser.newContext({
+              viewport: { width: 390, height: 844 },
+            });
+            await context.addInitScript({
+              path: "node_modules/axe-core/axe.min.js",
+            });
+            const page = await context.newPage();
+            async function checkAccessibility() {
+              const issues = await page.evaluate(async () =>
+                (
+                  await window.axe.run(document.querySelector(".campus"), {
+                    runOnly: ["wcag2a", "wcag2aa", "wcag21aa"],
+                  })
+                ).violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
+              );
+              assert.deepEqual(issues, []);
+            }
+            for (const lang of ["ar", "en"]) {
+              await page.goto(origin + "/ambassadors?lang=" + lang);
+              await page.locator(".campus").waitFor();
+              assert.equal(await page.getByRole("main").count(), 1);
+              assert.equal(
+                await page.locator(".campus").getAttribute("dir"),
+                lang === "en" ? "ltr" : "rtl",
+              );
+              assert.ok(
+                await page.evaluate(
+                  () =>
+                    document.documentElement.scrollWidth <= window.innerWidth,
+                ),
+              );
+              await checkAccessibility();
+              await page.keyboard.press("Tab");
+              assert.ok(
+                await page.evaluate(
+                  () => document.activeElement?.tagName === "A",
+                ),
+              );
+            }
+            await page.getByLabel("Successful sales").fill("10");
+            assert.match(await page.locator("output").innerText(), /535.50/);
+            const [cookieName, cookieValue] =
+              sessions.ambassador.cookie.split("=");
+            await context.addCookies([
+              { name: cookieName, value: cookieValue, url: origin },
+            ]);
+            await page.goto(origin + "/ambassador/dashboard?lang=en");
+            await page.getByText("Click conversion", { exact: true }).waitFor();
+            await checkAccessibility();
+            assert.match(
+              await page.locator(".campus-metrics").innerText(),
+              /100.0%/,
+            );
+            for (const width of [360, 768, 1366]) {
+              await page.setViewportSize({ width, height: 900 });
+              assert.ok(
+                await page.evaluate(
+                  () => document.documentElement.scrollWidth <= innerWidth,
+                ),
+                "Dashboard overflow at " + width,
+              );
+            }
+            await page.getByRole("link", { name: "Referrals & codes" }).click();
+            await page
+              .getByRole("heading", { name: "Share your referral" })
+              .waitFor();
+            assert.ok(await page.getByText(code, { exact: true }).count());
+            await page.setViewportSize({ width: 360, height: 840 });
+            await page.locator(".campus-tabs summary").click();
+            await page
+              .getByRole("link", { name: "Withdrawals", exact: true })
+              .click();
+            await page
+              .getByRole("heading", { name: "Withdrawals", exact: true })
+              .waitFor();
+            await checkAccessibility();
+            assert.equal(
+              (await context.request.get(origin + "/api/campus/qr")).headers()[
+                "content-type"
+              ],
+              "image/png",
+            );
+            const buyerToken = sessions.buyer.cookie
+              .split(";")[0]
+              .split("=")[1];
+            await context.addCookies([
+              { name: "student_session", value: buyerToken, url: origin },
+            ]);
+            await page.setViewportSize({ width: 390, height: 844 });
+            await db`insert into courses(title,slug,description,published,status,price_piasters) values('Networks','networks','QA',true,'published',60000)`;
+            await page.goto(origin + "/courses/networks/checkout?lang=en");
+            await page
+              .getByLabel("Ambassador promo code (optional)")
+              .fill(code);
+            await page.getByRole("button", { name: "Check price" }).click();
+            const submit = page.getByRole("button", {
+              name: "Create payment order",
+            });
+            await submit.waitFor();
+            await checkAccessibility();
+            assert.match(
+              await page.locator(".campus-metrics").innerText(),
+              /510/,
+            );
+            await submit.click();
+            await page
+              .getByRole("link", { name: "Arrange payment on WhatsApp" })
+              .waitFor();
+            const invite = await manager("invite", {
+              email: "buyer@example.test",
+            });
+            await page.goto(origin + invite.message + "&lang=en");
+            await page.getByRole("checkbox").check();
+            await checkAccessibility();
+            await page
+              .getByRole("button", { name: "Accept invitation" })
+              .click();
+            await page
+              .getByRole("heading", { name: "Ambassador workspace" })
+              .waitFor();
+          } finally {
+            await browser.close();
+          }
+        },
+      );
+  },
+);
