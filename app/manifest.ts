@@ -13,7 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
     dir: "rtl",
     icons: [
       {
-        src: "/favicon.svg",
+        src: "/favicon.svg?v=2",
         sizes: "any",
         type: "image/svg+xml",
         purpose: "any",
