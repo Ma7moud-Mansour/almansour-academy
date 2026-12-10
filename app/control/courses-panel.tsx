@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { calculatePrice, formatEgp } from "../pricing";
 import AccessibleModal from "./accessible-modal";
+import ConfirmDialog from "../confirm-dialog";
 
 type Category = { id:number; name:string; slug:string; description:string|null; sortOrder:number };
 type Course = { id:number; categoryId:number|null; instructorId:number|null; tag:string; title:string; slug:string; description:string; longDescription:string|null; requirements:string|null; outcomes:string[]; thumbnailUrl:string|null; trailerUrl:string|null; level:string; language:string; pricePiasters:number; discountType:"percentage"|"fixed"|null; discountValue:number; discountStartsAt:string|null; discountEndsAt:string|null; featured:boolean; status:"draft"|"published"|"archived"; published:boolean; sortOrder:number };
@@ -18,7 +19,7 @@ type Editing =
 export default function CoursesPanel({role}:{role:string}) {
   const instructorLocked=role==="instructor";
   const [categories,setCategories]=useState<Category[]>([]),[courses,setCourses]=useState<Course[]>([]),[modules,setModules]=useState<Module[]>([]),[lessons,setLessons]=useState<Lesson[]>([]),[instructors,setInstructors]=useState<Instructor[]>([]);
-  const [editing,setEditing]=useState<Editing|null>(null),[message,setMessage]=useState("جاري تحميل الكورسات...");
+  const [editing,setEditing]=useState<Editing|null>(null),[pendingDelete,setPendingDelete]=useState<{resource:"category"|"course"|"module"|"lesson";id:number}|null>(null),[message,setMessage]=useState("جاري تحميل الكورسات...");
   const load=useCallback(async()=>{
     const response=await fetch("/api/admin/courses",{cache:"no-store"});
     const data=await response.json() as {categories?:Category[];courses?:Course[];modules?:Module[];lessons?:Lesson[];instructors?:Instructor[];error?:string};
@@ -40,8 +41,13 @@ export default function CoursesPanel({role}:{role:string}) {
     if(!response.ok){setMessage(data.error||"تعذر الحفظ");return;}
     setEditing(null);setMessage("تم حفظ المحتوى بنجاح");await load();
   }
-  async function remove(resource:"category"|"course"|"module"|"lesson",id:number){
-    if(!confirm(resource==="course"?"حذف الكورس سيحذف وحداته ومحاضراته واختباراته. هل أنت متأكد؟":"هل أنت متأكد من الحذف؟"))return;
+  function remove(resource:"category"|"course"|"module"|"lesson",id:number){
+    setPendingDelete({resource,id});
+  }
+  async function confirmRemove(){
+    if(!pendingDelete)return;
+    const {resource,id}=pendingDelete;
+    setPendingDelete(null);
     const response=await fetch("/api/admin/courses",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({resource,id})});
     if(!response.ok){const data=await response.json() as {error?:string};setMessage(data.error||"تعذر الحذف");return;}await load();
   }
@@ -69,6 +75,15 @@ export default function CoursesPanel({role}:{role:string}) {
       {editing.resource==="category"?<CategoryFields item={editing.item}/>:editing.resource==="course"?<CourseFields item={editing.item} categories={categories} instructors={instructors} instructorLocked={instructorLocked}/>:editing.resource==="module"?<ModuleFields item={editing.item}/>:<LessonFields item={editing.item}/>}
       <button className="save-button" type="submit">حفظ التغييرات</button>
     </form></AccessibleModal>}
+    <ConfirmDialog
+      open={Boolean(pendingDelete)}
+      danger
+      title="تأكيد الحذف"
+      message={pendingDelete?.resource==="course"?"حذف الكورس سيحذف وحداته ومحاضراته واختباراته نهائيًا. هل أنت متأكد؟":"هل أنت متأكد من حذف هذا العنصر نهائيًا؟"}
+      confirmLabel="حذف نهائي"
+      onConfirm={confirmRemove}
+      onCancel={()=>setPendingDelete(null)}
+    />
   </section>;
 }
 

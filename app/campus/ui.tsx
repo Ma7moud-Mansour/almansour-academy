@@ -1,10 +1,12 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import BrandLogo from "@/app/brand-logo";
+import { CONTACT_PHONE } from "@/app/seo";
 import "./campus.css";
 import { levels } from "./rules";
 import { label } from "./labels";
 import { campusPublicUrl } from "./public-url";
+
 export function TierBadge({ index, en }: { index: number; en: boolean }) {
   return (
     <span className={"campus-tier tier-" + index}>
@@ -76,41 +78,113 @@ export function Frame({
   academyOrigin?: string;
 }) {
   const t = translate(l);
+  const en = l === "en";
+  const year = new Date().getFullYear();
   return (
-    <div className="campus" lang={l} dir={l === "ar" ? "rtl" : "ltr"}>
+    <div className="campus" lang={l} dir={en ? "ltr" : "rtl"}>
       <header className="campus-head">
         <div>
           <Link
             href={academyOrigin + "/"}
-            aria-label={t("الرئيسية", "Academy home")}
+            className="brand"
+            aria-label={t("منصة المنصور — الرئيسية", "El Mansour Academy home")}
           >
-            <Image
-              src="/almansour-logo.webp"
-              width={150}
-              height={44}
-              alt="El Mansour Academy"
-              priority
+            <BrandLogo
+              en={en}
+              subtitle={en ? "Campus Ambassadors" : "سفراء المنصور"}
             />
           </Link>
-          <nav>
+          <nav aria-label={t("التنقل", "Navigation")}>
+            <Link href={academyOrigin + "/"}>{t("الرئيسية", "Academy")}</Link>
+            <Link href={academyOrigin + "/courses"}>
+              {t("الكورسات", "Courses")}
+            </Link>
             <Link
               href={localLink(campusPublicUrl()?.href ?? "/ambassadors", l)}
             >
               {t("برنامج السفراء", "The program")}
             </Link>
-            <Link href={localLink(academyOrigin + "/ambassador/dashboard", l)}>
+            <Link
+              className="campus-nav-cta"
+              href={localLink(academyOrigin + "/ambassador/dashboard", l)}
+            >
               {t("مساحة السفير", "My workspace")}
             </Link>
             <Link
-              href={localLink(path, l === "ar" ? "en" : "ar")}
-              hrefLang={l === "ar" ? "en" : "ar"}
+              className="campus-lang-toggle"
+              href={localLink(path, en ? "ar" : "en")}
+              hrefLang={en ? "ar" : "en"}
             >
-              {l === "ar" ? "English" : "العربية"}
+              {en ? "العربية" : "English"}
             </Link>
           </nav>
         </div>
       </header>
       <main className="campus-main">{children}</main>
+      <footer className="site-footer campus-footer">
+        <div className="container footer-grid">
+          <div className="footer-brand">
+            <Link
+              href={academyOrigin + "/"}
+              className="brand"
+              aria-label={t("الرئيسية", "Academy home")}
+            >
+              <BrandLogo en={en} />
+            </Link>
+            <p>
+              {t(
+                "كورسات عملية لطلاب الجامعات تساعدك تبني مهارات حقيقية وتشاركها مع زملائك في الجامعة.",
+                "Practical university courses designed to build real skills and grow with your campus community.",
+              )}
+            </p>
+          </div>
+          <div>
+            <h4>{t("روابط سريعة", "Quick links")}</h4>
+            <Link href={academyOrigin + "/courses"}>
+              {t("الكورسات", "Courses")}
+            </Link>
+            <Link
+              href={localLink(campusPublicUrl()?.href ?? "/ambassadors", l)}
+            >
+              {t("برنامج السفراء", "Ambassadors program")}
+            </Link>
+            <Link href={academyOrigin + "/terms"}>
+              {t("شروط الاستخدام", "Terms of use")}
+            </Link>
+            <Link href={academyOrigin + "/privacy"}>
+              {t("سياسة الخصوصية", "Privacy policy")}
+            </Link>
+          </div>
+          <div>
+            <h4>{t("تواصل معنا", "Contact us")}</h4>
+            <a href={`tel:${CONTACT_PHONE}`} dir="ltr">
+              {CONTACT_PHONE.replace("+2", "")}
+            </a>
+            <a
+              href={`https://wa.me/${CONTACT_PHONE.replace("+", "")}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("تواصل عبر واتساب", "WhatsApp")}
+            </a>
+          </div>
+        </div>
+        <div className="copyright container">
+          <span>
+            © {year}{" "}
+            {t(
+              "منصة المنصور — كل الحقوق محفوظة",
+              "El Mansour Academy — All rights reserved",
+            )}
+          </span>
+          <span>
+            {t(
+              "تعلم بخطوات واضحة ونتائج قابلة للقياس",
+              "Learn with clear steps and measurable results",
+            )}
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }

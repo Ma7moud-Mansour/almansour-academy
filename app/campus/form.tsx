@@ -1,7 +1,9 @@
 "use client";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { label as localize } from "./labels";
 import { useRouter } from "next/navigation";
+import ConfirmDialog from "@/app/confirm-dialog";
+
 export async function post(url: string, body: Record<string, unknown>) {
   const response = await fetch(url, {
     method: "POST",
@@ -12,6 +14,7 @@ export async function post(url: string, body: Record<string, unknown>) {
   if (!response.ok) throw new Error(data.error || "Request failed.");
   return data;
 }
+
 export function ActionForm({
   action,
   children,
@@ -31,16 +34,16 @@ export function ActionForm({
   en?: boolean;
   reset?: boolean;
 }) {
-  const router = useRouter(),
-    [busy, setBusy] = useState(false),
-    [message, setMessage] = useState(""),
-    [error, setError] = useState("");
+  const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
   const [key, setKey] = useState("");
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (busy || (confirmation && !window.confirm(confirmation))) return;
-    const form = e.currentTarget,
-      data = Object.fromEntries(new FormData(form));
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  async function executeSubmit(form: HTMLFormElement) {
+    const data = Object.fromEntries(new FormData(form));
     const requestKey = key || crypto.randomUUID();
     setKey(requestKey);
     setBusy(true);
@@ -85,31 +88,62 @@ export function ActionForm({
       setBusy(false);
     }
   }
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    if (confirmation) {
+      setConfirmOpen(true);
+      return;
+    }
+    await executeSubmit(e.currentTarget);
+  }
+
   return (
-    <form className="campus-form" onSubmit={submit}>
-      {children}
-      {admin && (
-        <label>
-          {en ? "Reason for this action" : "سبب الإجراء"}
-          <input name="reason" required maxLength={500} />
-        </label>
+    <>
+      <form ref={formRef} className="campus-form" onSubmit={submit}>
+        {children}
+        {admin && (
+          <label>
+            {en ? "Reason for this action" : "سبب الإجراء"}
+            <input name="reason" required maxLength={500} />
+          </label>
+        )}
+        <button className="campus-btn" disabled={busy}>
+          {busy ? (en ? "Saving…" : "جارٍ الحفظ…") : label}
+        </button>
+        {message && (
+          <p role="status" className="campus-result" dir="auto">
+            {message}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="campus-error" dir="auto">
+            {localize(error, en)}
+          </p>
+        )}
+      </form>
+      {confirmation && (
+        <ConfirmDialog
+          open={confirmOpen}
+          en={en}
+          title={en ? "Confirm action" : "تأكيد الإجراء"}
+          message={confirmation}
+          confirmLabel={label}
+          busy={busy}
+          onConfirm={() => {
+            setConfirmOpen(false);
+            if (formRef.current) {
+              void executeSubmit(formRef.current);
+            }
+          }}
+          onCancel={() => setConfirmOpen(false)}
+        />
       )}
-      <button className="campus-btn" disabled={busy}>
-        {busy ? (en ? "Saving…" : "جارٍ الحفظ…") : label}
-      </button>
-      {message && (
-        <p role="status" className="campus-result" dir="auto">
-          {message}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="campus-error" dir="auto">
-          {localize(error, en)}
-        </p>
-      )}
-    </form>
+    </>
   );
 }
+
 export function Copy({ value, label }: { value: string; label: string }) {
   const [feedback, setFeedback] = useState("");
   return (

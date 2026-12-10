@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import AccessibleModal from "./accessible-modal";
+import ConfirmDialog from "../confirm-dialog";
 
 type Resource = "faqs" | "testimonials";
 type Item = Record<string, string | number | boolean> & { id: number };
@@ -23,6 +24,7 @@ const editableResources: Resource[] = ["testimonials", "faqs"];
 export default function AdminPanel() {
   const [content, setContent] = useState<Content>(empty);
   const [editing, setEditing] = useState<{ resource: Resource; item?: Item } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ resource: Resource; id: number } | null>(null);
   const [message, setMessage] = useState("جاري تحميل المحتوى...");
 
   const load = useCallback(async () => {
@@ -38,8 +40,10 @@ export default function AdminPanel() {
     load().catch((error) => setMessage(error.message));
   }, [load]);
 
-  async function remove(resource: Resource, id: number) {
-    if (!confirm("هل أنت متأكد من حذف هذا المحتوى؟")) return;
+  async function confirmRemove() {
+    if (!pendingDelete) return;
+    const { resource, id } = pendingDelete;
+    setPendingDelete(null);
     const response = await fetch("/api/admin/content", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resource, id }) });
     if (response.ok) await load(); else setMessage("تعذر حذف العنصر");
   }
@@ -62,7 +66,7 @@ export default function AdminPanel() {
       <div className="admin-list">{content[resource].map((item) => <article key={item.id}>
         <div className={item.published ? "status live" : "status"}>{item.published ? "منشور" : "مسودة"}</div>
         <div className="admin-item-copy"><b>{String(item.title || item.question || item.studentName)}</b><p>{String(item.description || item.answer || item.quote || "")}</p></div>
-        <div className="admin-actions"><button onClick={() => setEditing({ resource, item })}>تعديل</button><button className="danger" onClick={() => remove(resource, item.id)}>حذف</button></div>
+        <div className="admin-actions"><button onClick={() => setEditing({ resource, item })}>تعديل</button><button className="danger" onClick={() => setPendingDelete({ resource, id: item.id })}>حذف</button></div>
       </article>)}</div>
     </section>)}
 
@@ -74,5 +78,14 @@ export default function AdminPanel() {
       <div className="form-row"><label>الترتيب<input type="number" name="sortOrder" defaultValue={String(editing.item?.sortOrder ?? content[editing.resource].length)} /></label><label className="publish-check"><input type="checkbox" name="published" defaultChecked={editing.item ? Boolean(editing.item.published) : true} /> منشور على الموقع</label></div>
       <button className="save-button" type="submit">حفظ التغييرات</button>
     </form></AccessibleModal>}
+    <ConfirmDialog
+      open={Boolean(pendingDelete)}
+      danger
+      title="حذف المحتوى"
+      message="هل أنت متأكد من حذف هذا العنصر من الموقع؟"
+      confirmLabel="حذف نهائي"
+      onConfirm={confirmRemove}
+      onCancel={() => setPendingDelete(null)}
+    />
   </>;
 }

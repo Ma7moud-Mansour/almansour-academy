@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import type { AdminRole } from "../admin-auth";
 
-type IconName = "dashboard" | "students" | "courses" | "assignments" | "quizzes" | "grading" | "announcements" | "reviews" | "content" | "team" | "audit" | "logout";
+type IconName = "dashboard" | "students" | "ambassadors" | "courses" | "assignments" | "quizzes" | "grading" | "announcements" | "reviews" | "content" | "team" | "audit" | "logout";
 type NavItem = { href: string; label: string; icon: IconName; roles?: AdminRole[] };
 type NavGroup = { label: string; items: NavItem[] };
 
@@ -22,7 +22,7 @@ const navigation: NavGroup[] = [
     { href: "/control/grading", label: "التصحيح والنتائج", icon: "grading", roles: graderRoles },
   ] },
   { label: "المستخدمون", items: [
-    { href: "/control/ambassadors", label: "برنامج السفراء", icon: "students", roles: managerRoles },
+    { href: "/control/ambassadors", label: "برنامج السفراء", icon: "ambassadors", roles: managerRoles },
     { href: "/control/students", label: "الطلاب والاشتراكات", icon: "students", roles: managerRoles },
     { href: "/control/team", label: "فريق الإدارة", icon: "team", roles: ["super_admin"] },
   ] },
@@ -98,7 +98,7 @@ export default function AdminShell({ admin, children }: {
         </div>
         <div className="control-topbar-actions">
           <span className="control-status"><i /> النظام يعمل</span>
-          <Link href="/" target="_blank">عرض المنصة <span>↗</span></Link>
+          <Link href="/" target="_blank" rel="noopener noreferrer">عرض المنصة <span>↗</span></Link>
         </div>
       </header>
       <main className="control-main">{children}</main>
@@ -110,6 +110,7 @@ function ControlIcon({ name }: { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {
     dashboard: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,
     students: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></>,
+    ambassadors: <><circle cx="12" cy="8" r="5"/><path d="M8.5 12.8 7 21l5-2.5L17 21l-1.5-8.2"/></>,
     courses: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></>,
     assignments: <><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></>,
     quizzes: <><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 1 1 5.83 1c0 2-3 2-3 4"/><path d="M12 18h.01"/></>,

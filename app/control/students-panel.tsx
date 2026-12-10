@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import StudentAccessModal from "./student-access-modal";
 import AccessibleModal from "./accessible-modal";
+import ConfirmDialog from "../confirm-dialog";
 
 type Student = {
   id: number; fullName: string; email: string; phone: string; studyYear: number;
@@ -13,6 +14,7 @@ export default function StudentsPanel() {
   const [students, setStudents] = useState<Student[]>([]);
   const [editing, setEditing] = useState<Student | null>(null);
   const [managingAccess, setManagingAccess] = useState<Student | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Student | null>(null);
   const [message, setMessage] = useState("");
   const [query, setQuery] = useState("");
   const load = useCallback(async () => {
@@ -40,8 +42,10 @@ export default function StudentsPanel() {
     setEditing(null); setMessage("تم تحديث بيانات الطالب"); await load();
   }
 
-  async function remove(id: number) {
-    if (!confirm("حذف حساب الطالب نهائيًا؟")) return;
+  async function confirmRemove() {
+    if (!pendingDelete) return;
+    const id = pendingDelete.id;
+    setPendingDelete(null);
     const response = await fetch("/api/admin/students", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
     if (response.ok) await load(); else { const data = await response.json() as { error?: string }; setMessage(data.error || "تعذر حذف الطالب"); }
   }
@@ -61,7 +65,7 @@ export default function StudentsPanel() {
     <div className="admin-list">{visibleStudents.map((student) => <article key={student.id}>
       <div className={student.active ? "status live" : "status"}>{student.active ? "نشط" : "موقوف"}</div>
       <div className="admin-item-copy"><b>{student.fullName}</b><p>{student.email} · {student.phone} · الفرقة {student.studyYear} · {student.faculty} · {student.university}</p></div>
-      <div className="admin-actions"><button onClick={() => setManagingAccess(student)}>الصلاحيات</button><button onClick={() => setEditing(student)}>تعديل</button><button className="danger" onClick={() => remove(student.id)}>حذف</button></div>
+      <div className="admin-actions"><button onClick={() => setManagingAccess(student)}>الصلاحيات</button><button onClick={() => setEditing(student)}>تعديل</button><button className="danger" onClick={() => setPendingDelete(student)}>حذف</button></div>
     </article>)}{!visibleStudents.length && <p className="empty-admin-row">{students.length ? "لا توجد نتائج مطابقة للبحث." : "لا توجد حسابات طلاب حتى الآن."}</p>}</div>
     {editing && <AccessibleModal onClose={() => setEditing(null)} labelledBy="edit-student-title"><form onSubmit={save}>
       <div className="modal-head"><h2 id="edit-student-title">تعديل بيانات الطالب</h2><button type="button" onClick={() => setEditing(null)} aria-label="إغلاق نافذة التعديل">×</button></div>
@@ -74,6 +78,15 @@ export default function StudentsPanel() {
       <button className="save-button" type="submit">حفظ التغييرات</button>
     </form></AccessibleModal>}
     {managingAccess && <StudentAccessModal student={managingAccess} onClose={() => setManagingAccess(null)} />}
+    <ConfirmDialog
+      open={Boolean(pendingDelete)}
+      danger
+      title="حذف حساب الطالب"
+      message={pendingDelete ? `هل أنت متأكد من حذف حساب «${pendingDelete.fullName}» نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.` : ""}
+      confirmLabel="حذف الحساب"
+      onConfirm={confirmRemove}
+      onCancel={() => setPendingDelete(null)}
+    />
   </section>;
 }
 

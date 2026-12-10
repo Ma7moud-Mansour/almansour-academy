@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import AccessibleModal from "./accessible-modal";
+import ConfirmDialog from "../confirm-dialog";
 
 type Kind = "assignment" | "quiz";
 type Course = { id:number; title:string; published:boolean };
@@ -25,7 +26,7 @@ export default function AssessmentAdminPanel({ kind }: { kind:Kind }) {
   const endpoint = `/api/admin/${kind === "assignment" ? "assignments" : "quizzes"}`;
   const [courses,setCourses]=useState<Course[]>([]),[modules,setModules]=useState<Module[]>([]),[lessons,setLessons]=useState<Lesson[]>([]);
   const [assessments,setAssessments]=useState<Assessment[]>([]),[questions,setQuestions]=useState<Question[]>([]),[options,setOptions]=useState<Option[]>([]);
-  const [editing,setEditing]=useState<Editing|null>(null),[message,setMessage]=useState("");
+  const [editing,setEditing]=useState<Editing|null>(null),[pendingDelete,setPendingDelete]=useState<{target:"assessment"|"question";id:number}|null>(null),[message,setMessage]=useState("");
 
   const load=useCallback(async()=>{
     const [contentResponse,assessmentResponse]=await Promise.all([fetch("/api/admin/courses",{cache:"no-store"}),fetch(endpoint,{cache:"no-store"})]);
@@ -54,8 +55,13 @@ export default function AssessmentAdminPanel({ kind }: { kind:Kind }) {
     setEditing(null);setMessage(`تم حفظ ${singular} بنجاح`);await load();
   }
 
-  async function remove(target:"assessment"|"question",id:number){
-    if(!confirm("هل أنت متأكد من الحذف؟"))return;
+  function remove(target:"assessment"|"question",id:number){
+    setPendingDelete({target,id});
+  }
+  async function confirmRemove(){
+    if(!pendingDelete)return;
+    const {target,id}=pendingDelete;
+    setPendingDelete(null);
     const response=await fetch(endpoint,{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({resource:target==="assessment"?resource:"question",id})});
     const data=await response.json().catch(()=>({})) as {error?:string};
     if(!response.ok){setMessage(data.error||"تعذر الحذف");return;}await load();
@@ -81,6 +87,15 @@ export default function AssessmentAdminPanel({ kind }: { kind:Kind }) {
     {!courses.length&&<div className="student-empty"><h3>أضف كورسًا أولًا قبل إنشاء {plural}</h3></div>}
     {editing?.resource==="assessment"&&<AssessmentModal kind={kind} editing={editing} courses={courses} modules={modules} lessons={lessons} close={()=>setEditing(null)} save={save}/>}
     {editing?.resource==="question"&&<QuestionModal editing={editing} currentOptions={options.filter(option=>option.questionId===editing.item?.id)} close={()=>setEditing(null)} save={save}/>}
+    <ConfirmDialog
+      open={Boolean(pendingDelete)}
+      danger
+      title="تأكيد الحذف"
+      message={pendingDelete?.target==="assessment"?`هل أنت متأكد من حذف هذا ${singular} نهائيًا؟`:"هل أنت متأكد من حذف هذا السؤال نهائيًا؟"}
+      confirmLabel="حذف نهائي"
+      onConfirm={confirmRemove}
+      onCancel={()=>setPendingDelete(null)}
+    />
   </section>;
 }
 

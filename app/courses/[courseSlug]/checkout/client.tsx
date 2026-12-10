@@ -3,7 +3,9 @@ import { useState, type FormEvent } from "react";
 import { label as localize } from "@/app/campus/labels";
 import { post } from "@/app/campus/form";
 import { CONTACT_PHONE } from "@/app/seo";
+import ConfirmDialog from "@/app/confirm-dialog";
 import styles from "./inline-checkout.module.css";
+
 export default function Checkout({
   course,
   title,
@@ -23,18 +25,21 @@ export default function Checkout({
   catalogPrice?: number;
   directEnrollment: boolean;
 }) {
-  const [code, setCode] = useState(existing?.code ?? ""),
-    [q, setQ] = useState(initial),
-    [dirty, setDirty] = useState(false),
-    [order, setOrder] = useState(existing?.id ?? null),
-    [lastOrder, setLastOrder] = useState(existing?.id ?? null),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+  const [code, setCode] = useState(existing?.code ?? "");
+  const [q, setQ] = useState(initial);
+  const [dirty, setDirty] = useState(false);
+  const [order, setOrder] = useState(existing?.id ?? null);
+  const [lastOrder, setLastOrder] = useState(existing?.id ?? null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmReplace, setConfirmReplace] = useState(false);
+
   const f = (n: number) =>
     new Intl.NumberFormat(en ? "en-EG" : "ar-EG", {
       style: "currency",
       currency: "EGP",
     }).format(n / 100);
+
   const primaryClass = inline ? styles.primary : "campus-btn";
   const alternateClass = inline ? styles.secondary : "campus-alt";
   const canEnrollDirectly =
@@ -44,42 +49,20 @@ export default function Checkout({
     !code.trim() &&
     q.discount === 0 &&
     q.due > 0;
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (busy || order || canEnrollDirectly || (!dirty && !q.due)) return;
-    if (
-      !dirty &&
-      lastOrder &&
-      !window.confirm(
-        en
-          ? "Replace the existing unpaid order? If you have already paid, contact the academy first."
-          : "استبدال طلب السداد السابق؟ إذا تم السداد، تواصل مع الأكاديمية أولًا.",
-      )
-    )
-      return;
+
+  async function applyPromo() {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
-      if (dirty) {
-        const data = await post("/api/campus", {
-          action: "quote",
-          course,
-          code,
-        });
-        setQ(data);
-        setDirty(false);
-        setOrder(null);
-      } else {
-        const data = await post("/api/campus", {
-          action: "order",
-          course,
-          code,
-          expected: q.due,
-          replacing: lastOrder,
-        });
-        setOrder(data.order);
-        setLastOrder(data.order);
-      }
+      const data = await post("/api/campus", {
+        action: "quote",
+        course,
+        code,
+      });
+      setQ(data);
+      setDirty(false);
+      setOrder(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Request failed.");
       setDirty(true);
@@ -87,57 +70,120 @@ export default function Checkout({
       setBusy(false);
     }
   }
+
+  async function createOrder() {
+    setConfirmReplace(false);
+    setBusy(true);
+    setError("");
+    try {
+      const data = await post("/api/campus", {
+        action: "order",
+        course,
+        code,
+        expected: q.due,
+        replacing: lastOrder,
+      });
+      setOrder(data.order);
+      setLastOrder(data.order);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Request failed.");
+      setDirty(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy || order || canEnrollDirectly || (!dirty && !q.due)) return;
+    if (dirty) {
+      await applyPromo();
+      return;
+    }
+    if (lastOrder) {
+      setConfirmReplace(true);
+      return;
+    }
+    await createOrder();
+  }
+
   return (
     <section className={inline ? styles.checkout : "campus-panel"}>
       {!inline && <h2>{title}</h2>}
       <form className={inline ? styles.form : "campus-form"} onSubmit={submit}>
         <label>
           {en ? "Ambassador promo code (optional)" : "كود خصم السفير (اختياري)"}
-          <input
-            dir="ltr"
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            maxLength={32}
-            disabled={busy}
-            value={code}
-            onChange={(e) => {
-              setCode(e.target.value);
-              setDirty(true);
-              setOrder(null);
-            }}
-          />
+          <div className={styles.promoRow}>
+            <input
+              dir="ltr"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={32}
+              disabled={busy}
+              placeholder={en ? "Enter code" : "اكتب الكود هنا"}
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value);
+                setDirty(true);
+                setOrder(null);
+              }}
+            />
+            {dirty && (
+              <button
+                type="button"
+                className={styles.applyBtn}
+                disabled={busy}
+                onClick={applyPromo}
+              >
+                {busy
+                  ? "…"
+                  : en
+                    ? "Apply"
+                    : code.trim()
+                      ? "تطبيق"
+                      : "تحديث"}
+              </button>
+            )}
+          </div>
         </label>
-        <div aria-live="polite">
-          {!dirty && (
-            <dl className={inline ? styles.totals : "campus-metrics"}>
-              {catalogPrice !== undefined && catalogPrice > q.base && (
-                <div>
-                  <dt>السعر قبل عروض الكورس</dt>
-                  <dd>
-                    <s>{f(catalogPrice)}</s>
-                  </dd>
-                </div>
-              )}
-              {(!inline || q.discount > 0) && (
-                <>
-                  <div>
-                    <dt>{en ? "Course price" : "سعر الكورس"}</dt>
-                    <dd>{f(q.base)}</dd>
-                  </div>
-                  <div>
-                    <dt>{en ? "Ambassador discount" : "خصم السفير"}</dt>
-                    <dd>{f(q.discount)}</dd>
-                  </div>
-                </>
-              )}
+
+        <div aria-live="polite" className={dirty ? styles.stale : undefined}>
+          <dl className={inline ? styles.totals : "campus-metrics"}>
+            {catalogPrice !== undefined && catalogPrice > q.base && (
               <div>
-                <dt>{en ? "Amount due" : "المبلغ المستحق"}</dt>
-                <dd>{f(q.due)}</dd>
+                <dt>{en ? "Original price" : "السعر قبل عروض الكورس"}</dt>
+                <dd>
+                  <s>{f(catalogPrice)}</s>
+                </dd>
               </div>
-            </dl>
+            )}
+            {(!inline || q.discount > 0) && (
+              <>
+                <div>
+                  <dt>{en ? "Course price" : "سعر الكورس"}</dt>
+                  <dd>{f(q.base)}</dd>
+                </div>
+                <div>
+                  <dt>{en ? "Ambassador discount" : "خصم السفير"}</dt>
+                  <dd>{f(q.discount)}</dd>
+                </div>
+              </>
+            )}
+            <div>
+              <dt>{en ? "Amount due" : "المبلغ المستحق"}</dt>
+              <dd>{f(q.due)}</dd>
+            </div>
+          </dl>
+          {dirty && (
+            <small className={styles.hint}>
+              {en
+                ? "Click Apply to recalculate the total with this code."
+                : "اضغط «تطبيق» لتحديث الإجمالي بعد تعديل الكود."}
+            </small>
           )}
         </div>
+
         {!order && !dirty && q.due === 0 && (
           <a
             className={alternateClass}
@@ -184,6 +230,7 @@ export default function Checkout({
           </p>
         )}
       </form>
+
       {order && (
         <div className={inline ? styles.order : undefined}>
           <h3 role="status">
@@ -198,12 +245,27 @@ export default function Checkout({
             className={primaryClass}
             href={`https://wa.me/${CONTACT_PHONE.replace("+", "")}?text=${encodeURIComponent(`طلب سداد #${order} · ${title} · EGP ${(q.due / 100).toFixed(2)}`)}`}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
           >
             {en ? "Arrange payment on WhatsApp" : "تنسيق السداد عبر واتساب"}
           </a>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmReplace}
+        en={en}
+        title={en ? "Replace unpaid order?" : "استبدال طلب السداد السابق؟"}
+        message={
+          en
+            ? "Replace the existing unpaid order? If you have already paid, contact the academy first."
+            : "هل تريد استبدال طلب السداد السابق بطلب جديد؟ لو دفعت بالفعل تواصل مع الأكاديمية أولًا."
+        }
+        confirmLabel={en ? "Replace order" : "استبدال الطلب"}
+        busy={busy}
+        onConfirm={createOrder}
+        onCancel={() => setConfirmReplace(false)}
+      />
     </section>
   );
 }
