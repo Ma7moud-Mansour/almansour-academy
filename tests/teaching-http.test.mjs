@@ -10,6 +10,9 @@ import {
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import net from "node:net";
+import { readFileSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
@@ -28,6 +31,12 @@ test(
     url.pathname = "/" + name;
     const db = postgres(url.href, { max: 1, onnotice: () => {} });
     let server, browser;
+    const outbox = join(tmpdir(), name + ".jsonl");
+    const messages = () =>
+      readFileSync(outbox, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
     t.after(async () => {
       await browser?.close();
       if (server && server.exitCode === null) {
@@ -38,6 +47,11 @@ test(
       await db.end();
       await root`drop database ${root(name)} with (force)`;
       await root.end();
+      try {
+        unlinkSync(outbox);
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
     });
     await migrate(drizzle(db), { migrationsFolder: "./drizzle-pg" });
     const email = "owner@example.test",
@@ -58,6 +72,8 @@ test(
     server = spawn(
       process.execPath,
       [
+        "--import",
+        "./tests/mock-invitation-mail.mjs",
         "node_modules/next/dist/bin/next",
         "start",
         "-H",
@@ -76,7 +92,10 @@ test(
           ADMIN_BOOTSTRAP_EMAIL: email,
           ADMIN_BOOTSTRAP_PASSWORD: password,
           ADMIN_TOTP_KEYS: JSON.stringify({ [email]: key }),
-          RESEND_API_KEY: "",
+          AUTH_CODE_SECRET: randomUUID(),
+          TEST_OUTBOX: outbox,
+          RESEND_API_KEY: "fixture-only",
+          RESEND_FROM_EMAIL: "academy@example.test",
         },
       },
     );
@@ -129,6 +148,10 @@ test(
     assert.equal((await api(invite, student)).status, 403);
     const data = await (await api(invite, owner)).json();
     assert.ok(data.invite, data.error);
+    assert.equal(data.emailed, true);
+    assert.deepEqual(messages()[0].to, [invite.email]);
+    assert.ok(messages()[0].html.includes(data.invite));
+    assert.ok(messages()[0].text.includes(data.invite));
     assert.equal(
       (await api({ action: "export", tab: "people" }, student)).status,
       400,
@@ -140,7 +163,74 @@ test(
       name: "Teacher",
       agree: "yes",
     };
-    assert.equal((await api(accept, student)).status, 200);
+    await t.test(
+      "existing accounts require their password and email code and keep their data",
+      async () => {
+        assert.equal((await api(accept, student)).status, 403);
+        const onboarding = (body) =>
+          api(
+            {
+              ...accept,
+              existing: true,
+              password: studentPassword,
+              agree: true,
+              ...body,
+            },
+            "",
+            "/api/teaching/invitation",
+          );
+        const inspect = await (await onboarding({ action: "open" })).json();
+        assert.equal(inspect.existing, true);
+        assert.equal(inspect.email, invite.email);
+        assert.equal(
+          (await onboarding({ action: "send", password: "invalid-fixture" }))
+            .status,
+          401,
+        );
+        assert.equal(
+          (await onboarding({ action: "send", agree: false })).status,
+          400,
+        );
+        assert.equal(
+          (await onboarding({ action: "send", terms: 2 })).status,
+          409,
+        );
+        assert.equal(messages().length, 1);
+        assert.equal((await onboarding({ action: "send" })).status, 202);
+        assert.equal(
+          (await (await onboarding({ action: "send" })).json()).recent,
+          true,
+        );
+        assert.equal(messages().length, 2);
+        const original = messages()
+          .at(-1)
+          .text.match(/\b[0-9]{6}\b/)[0];
+        await db`update teaching_invite_codes set sent_at=now()-interval '15 minutes', expires_at=now()-interval '1 minute'`;
+        assert.equal(
+          (await onboarding({ action: "verify", code: original })).status,
+          410,
+        );
+        assert.equal((await onboarding({ action: "send" })).status, 202);
+        assert.deepEqual(messages().at(-1).to, [invite.email]);
+        const code = messages()
+          .at(-1)
+          .text.match(/\b[0-9]{6}\b/)[0];
+        const activated = await onboarding({ action: "verify", code });
+        assert.equal(activated.status, 200);
+        assert.ok(
+          activated.headers.get("set-cookie").includes("student_session="),
+        );
+        const [account] =
+          await db`select id,full_name,password_hash from students where email=${invite.email}`;
+        assert.equal(account.id, 1);
+        assert.equal(account.full_name, "Instructor");
+        assert.equal(account.password_hash, studentHash.toString("base64url"));
+        assert.equal(
+          (await onboarding({ action: "verify", code })).status,
+          404,
+        );
+      },
+    );
     await t.test(
       "suspension revokes all student, teacher and ambassador sessions",
       async () => {
@@ -513,6 +603,112 @@ test(
       (await db`select published from courses where id=${course.id}`)[0]
         .published,
       false,
+    );
+    await t.test(
+      "invitation setup creates a verified instructor without leaving the link",
+      async () => {
+        const address = "new-instructor@example.test";
+        const created = await (
+          await api(
+            { ...invite, name: "New Instructor", email: address },
+            owner,
+          )
+        ).json();
+        assert.equal(created.emailed, true);
+        const url = new URL(
+          messages()
+            .at(-1)
+            .text.match(/https?:\/\/\S+\/instructor#[a-f0-9]{64}/)[0],
+        );
+        assert.equal(url.pathname + url.hash, created.invite);
+        const registration = await browser.newPage({
+          viewport: { width: 375, height: 820 },
+        });
+        registration.setDefaultTimeout(6000);
+        await registration.goto(origin + created.invite);
+        const emailField = registration.locator('input[type="email"]');
+        await emailField.waitFor();
+        assert.equal(await emailField.inputValue(), address);
+        assert.equal(await emailField.isEditable(), false);
+        assert.equal(
+          await registration.locator("input[name=studyYear]").count(),
+          0,
+        );
+        assert.ok(
+          await registration.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+        const pw = randomUUID();
+        for (const [key, value] of Object.entries({
+          phone: "01087561234",
+          faculty: "Software",
+          university: "QA University",
+          password: pw,
+          repeat: pw,
+        }))
+          await registration.locator('input[name="' + key + '"]').fill(value);
+        await registration.locator("[name=agree]").check();
+        await registration
+          .getByRole("button", { name: "إرسال رمز التحقق" })
+          .click();
+        const codeField = registration.locator('input[name="code"]');
+        await codeField.waitFor();
+        assert.deepEqual(messages().at(-1).to, [address]);
+        const code = messages()
+          .at(-1)
+          .text.match(/\b[0-9]{6}\b/)[0];
+        await codeField.fill(code === "999999" ? "111111" : "999999");
+        const confirm = registration.getByRole("button", {
+          name: /تأكيد الرمز/,
+        });
+        await confirm.click();
+        await registration.getByText(/الكود غير صحيح/).waitFor();
+        assert.equal(
+          (await db`select id from students where email=${address}`).length,
+          0,
+        );
+        await codeField.fill(code);
+        await confirm.click();
+        await registration.locator(".teaching").waitFor();
+        assert.equal(registration.url(), origin + "/instructor");
+        const [row] =
+          await db`select p.status,p.digest,s.email_verified_at,s.id from teaching_profiles p join students s on s.id=p.student where p.email=${address}`;
+        assert.equal(row.status, "active");
+        assert.ok(row.email_verified_at);
+        assert.equal(row.digest, null);
+        const endpoint = "/api/teaching/invitation";
+        assert.equal(
+          (
+            await api(
+              { action: "open", token: url.hash.slice(1) },
+              "",
+              endpoint,
+            )
+          ).status,
+          404,
+        );
+        assert.equal(
+          (await db`select teacher from teaching_invite_codes`).length,
+          0,
+        );
+        const failed = await (
+          await api({ ...invite, email: "failed@example.test" }, owner)
+        ).json();
+        assert.equal(failed.emailed, false);
+        assert.ok(failed.invite);
+        assert.equal(
+          (
+            await api(
+              { action: "open", token: failed.invite.split("#")[1] },
+              "",
+              endpoint,
+            )
+          ).status,
+          200,
+        );
+        await registration.close();
+      },
     );
   },
 );

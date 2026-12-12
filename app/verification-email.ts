@@ -38,13 +38,43 @@ export async function sendCampusEmail(email: string, status: string) {
   return sendCodeEmail(email, message, "<p>" + escapeHtml(message) + "</p>", message);
 }
 
-async function sendCodeEmail(email: string, subject: string, html: string, text: string) {
+export async function sendInstructorInvitation(email: string, name: string, link: string, expiresAt: string) {
+  const expiry = new Intl.DateTimeFormat("ar-EG", {
+    dateStyle: "long", timeStyle: "short", timeZone: "Africa/Cairo",
+  }).format(new Date(expiresAt));
+  const subject = "دعوتك للتدريس في أكاديمية المنصور";
+  const steps = [
+    "افتح الدعوة وراجع اتفاق التدريس.",
+    "أكمل بياناتك واختر كلمة مرور. لو عندك حساب على المنصة، استخدم كلمة مروره الحالية.",
+    "أدخل رمز التحقق اللي هيوصلك على نفس البريد عشان تدخل لوحة المحاضر مباشرة.",
+  ];
+  const footer = `الدعوة شخصية وصالحة لحد ${expiry} بتوقيت القاهرة. ما تشاركش الرابط مع أي شخص.`;
+  const url = escapeHtml(link);
+  const html = `<!doctype html><html lang="ar" dir="rtl"><body style="background:#f4f6fb;font-family:Arial,sans-serif;color:#14213d">
+    <div style="max-width:560px;margin:24px auto;background:white;padding:28px;border-radius:16px;line-height:1.8">
+      <h1 style="font-size:22px">${subject}</h1><p>أهلاً ${escapeHtml(name)}،</p>
+      <ol>${steps.map(step => `<li>${step}</li>`).join("")}</ol>
+      <a href="${url}" style="display:inline-block;background:#163d77;color:white;text-decoration:none;padding:12px 24px;border-radius:8px">فتح دعوة التدريس</a>
+      <p>${footer}</p><p>لو الزر ما اشتغلش، انسخ الرابط بالكامل وافتحه في المتصفح.</p>
+      <div dir="ltr" style="word-break:break-all;font-size:13px">${url}</div>
+    </div></body></html>`;
+  return sendCodeEmail(email, subject, html, [subject, `أهلاً ${name}،`, ...steps, link, footer].join("\n\n"), AbortSignal.timeout(10000));
+}
+
+export async function sendInstructorCode(email: string, name: string, code: string) {
+  return sendCodeEmail(email, "رمز تفعيل حساب المحاضر في أكاديمية المنصور",
+    verificationEmailHtml(name, code, "لتفعيل حساب المحاضر"),
+    "رمز تفعيل حساب المحاضر هو " + code + ". صالح لمدة 10 دقائق. لا تشاركه مع أي شخص.", AbortSignal.timeout(10000));
+}
+
+async function sendCodeEmail(email: string, subject: string, html: string, text: string, signal?: AbortSignal) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM_EMAIL;
   if (!apiKey || !from) throw new Error("Resend is not configured");
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
+    signal,
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
@@ -57,8 +87,7 @@ async function sendCodeEmail(email: string, subject: string, html: string, text:
   });
 
   if (!response.ok) {
-    const details = await response.text();
-    console.error("Resend verification email failed", response.status, details);
+    console.error("Resend email failed", response.status);
     throw new Error("Verification email could not be sent");
   }
 }
@@ -68,9 +97,9 @@ function passwordResetEmailHtml(fullName: string, code: string) {
   return `<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#f4f6fb;font-family:Arial,sans-serif;color:#14213d"><div style="max-width:560px;margin:32px auto;background:#fff;border-radius:16px;padding:32px"><h1 style="font-size:24px;margin:0 0 16px">أهلاً ${safeName}</h1><p style="font-size:16px;line-height:1.8">استخدم الكود التالي لإعادة تعيين كلمة المرور:</p><div dir="ltr" style="font-size:34px;font-weight:700;letter-spacing:10px;text-align:center;background:#f0f4ff;border-radius:12px;padding:18px;margin:24px 0">${code}</div><p style="font-size:14px;color:#667085">الكود صالح لمدة ${CODE_TTL_MINUTES} دقائق. لو لم تطلب تغيير كلمة المرور، تجاهل الرسالة ولن يتغير حسابك.</p></div></body></html>`;
 }
 
-function verificationEmailHtml(fullName: string, code: string) {
+function verificationEmailHtml(fullName: string, code: string, purpose = "لتأكيد بريدك وإنشاء حسابك") {
   const safeName = escapeHtml(fullName);
-  return `<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#f4f6fb;font-family:Arial,sans-serif;color:#14213d"><div style="max-width:560px;margin:32px auto;background:#fff;border-radius:16px;padding:32px"><h1 style="font-size:24px;margin:0 0 16px">أهلاً ${safeName}</h1><p style="font-size:16px;line-height:1.8">استخدم الكود التالي لتأكيد بريدك وإنشاء حسابك في أكاديمية المنصور:</p><div dir="ltr" style="font-size:34px;font-weight:700;letter-spacing:10px;text-align:center;background:#f0f4ff;border-radius:12px;padding:18px;margin:24px 0">${code}</div><p style="font-size:14px;color:#667085">الكود صالح لمدة ${CODE_TTL_MINUTES} دقائق. لو لم تطلب إنشاء الحساب، تجاهل الرسالة.</p></div></body></html>`;
+  return `<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#f4f6fb;font-family:Arial,sans-serif;color:#14213d"><div style="max-width:560px;margin:32px auto;background:#fff;border-radius:16px;padding:32px"><h1 style="font-size:24px;margin:0 0 16px">أهلاً ${safeName}</h1><p style="font-size:16px;line-height:1.8">استخدم الكود التالي ${purpose} في أكاديمية المنصور:</p><div dir="ltr" style="font-size:34px;font-weight:700;letter-spacing:10px;text-align:center;background:#f0f4ff;border-radius:12px;padding:18px;margin:24px 0">${code}</div><p style="font-size:14px;color:#667085">الكود صالح لمدة ${CODE_TTL_MINUTES} دقائق. لو لم تطلب إنشاء الحساب، تجاهل الرسالة.</p></div></body></html>`;
 }
 
 function escapeHtml(value: string) {

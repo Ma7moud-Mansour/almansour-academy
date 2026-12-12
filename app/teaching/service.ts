@@ -41,17 +41,29 @@ async function invitation(tx: Tx, admin: number, b: Body) {
     const email = field(b.email, 255).toLowerCase();
     requireValue(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email), "Invalid email");
     const [p] =
-      await tx`insert into teaching_profiles(email,name) values(${email},${field(b.name, 160)}) returning id`;
+      await tx`insert into teaching_profiles(email,name) values(${email},${field(b.name, 160)}) on conflict(email) do nothing returning id`;
+    requireValue(
+      p,
+      "البريد مسجل بالفعل في قائمة المحاضرين. لو الدعوة لسه معلقة، استخدم تجديد الدعوة لإرسال رابط جديد.",
+    );
     id = p.id;
     await terms(tx, id, admin, b);
   } else id = integer(b.id);
   const [row] =
-    await tx`update teaching_profiles set status='invited',digest=${digest(token)},expires=clock_timestamp()+interval '72 hours' where id=${id} and status in ('invited','deactivated') and accepted is null returning id`;
+    await tx`update teaching_profiles set status='invited',digest=${digest(token)},expires=clock_timestamp()+interval '72 hours' where id=${id} and status in ('invited','deactivated') and accepted is null returning id,email,name,expires`;
   requireValue(row, "Invitation unavailable");
   await audit(tx, { admin }, String(b.action), String(id), {});
-  return { invite: "/instructor#" + token };
+  return invitationResult(row, token);
 }
-async function accept(tx: Tx, student: number, b: Body) {
+function invitationResult(row: Record<string, unknown>, token: string) {
+  return {
+    invite: "/instructor#" + token,
+    recipient: String(row.email),
+    instructorName: String(row.name),
+    expiresAt: (row.expires as Date).toISOString(),
+  };
+}
+export async function acceptInvitation(tx: Tx, student: number, b: Body) {
   const [row] =
     await tx`select p.id,t.id terms,t.notice,t.rate,t.shared,t.budget,t.referral from teaching_profiles p
  join lateral (select * from teaching_terms where teacher=p.id order by starts desc limit 1)t on true
@@ -356,7 +368,7 @@ export async function run(tx: Tx, a: Actor, b: Body) {
   } else {
     const student = integer(a.student);
     if (action === "accept" || action === "inspect")
-      return accept(tx, student, b);
+      return acceptInvitation(tx, student, b);
     const p = await profile(tx, student);
     if (action === "profile") {
       const [updated] =

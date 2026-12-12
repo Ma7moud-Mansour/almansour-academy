@@ -6,10 +6,18 @@ import { enforceAccountLimit, enforceRateLimit } from "@/app/rate-limit";
 import { run, audit, type Actor } from "@/app/teaching/service";
 import { report } from "@/app/teaching/reports";
 import { field } from "@/app/campus/rules";
+import { absoluteUrl } from "@/app/seo";
+import { sendInstructorInvitation } from "@/app/verification-email";
 const headers = { "Cache-Control": "private, no-store" };
 export async function POST(request: Request) {
   try {
     const b = await readBody(request);
+    // Invitation acceptance is completed only by the verified onboarding transaction.
+    if (b.action === "accept" || b.action === "inspect")
+      return Response.json(
+        { error: "افتح رابط الدعوة لتأكيد بريدك وتفعيل العضوية." },
+        { status: 403, headers },
+      );
     let actor: Actor;
     if (b.context === "admin") {
       const admin = await getAdmin();
@@ -29,8 +37,38 @@ export async function POST(request: Request) {
       60000,
     );
     if (limit) return limit;
+    if (actor.admin && (b.action === "invite" || b.action === "resend")) {
+      const limited = enforceAccountLimit(
+        "teaching-invite",
+        String(actor.admin),
+        20,
+      );
+      if (limited) return limited;
+      const result = await getClient().begin((tx) => run(tx, actor, b));
+      if (!("invite" in result) || typeof result.invite !== "string")
+        throw new Error("Invitation unavailable");
+      const { invite } = result;
+      let emailed = false;
+      try {
+        await sendInstructorInvitation(
+          String(result.recipient),
+          String(result.instructorName),
+          absoluteUrl(invite),
+          String(result.expiresAt),
+        );
+        emailed = true;
+      } catch {
+        // The committed invitation remains available to the owner for manual delivery.
+        console.warn("Instructor invitation mail delivery unconfirmed");
+      }
+      return Response.json({ invite, emailed }, { headers });
+    }
     if (b.action === "export") {
-      const limited = enforceAccountLimit("teaching-export", JSON.stringify(actor), 20);
+      const limited = enforceAccountLimit(
+        "teaching-export",
+        JSON.stringify(actor),
+        20,
+      );
       if (limited) return limited;
     }
     return await getClient().begin(async (tx) => {

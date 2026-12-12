@@ -1,0 +1,169 @@
+.page {
+  min-height: 100svh;
+  display: grid;
+  align-items: start;
+  justify-items: center;
+  padding: clamp(16px, 4vw, 48px) 14px;
+  background: linear-gradient(165deg, #eaf0f9, var(--cream) 55%);
+}
+.card {
+  width: min(100%, 600px);
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 22px;
+  padding: clamp(18px, 4vw, 34px);
+  box-shadow: var(--shadow-md);
+  overflow-wrap: anywhere;
+}
+.card header,
+.links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.card header {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.step {
+  color: var(--navy);
+  background: #edf3fc;
+  border-radius: 40px;
+  padding: 4px 12px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.card h1 {
+  font-size: clamp(24px, 5vw, 30px);
+  font-weight: 800;
+  margin: 18px 0 4px;
+}
+.card p,
+.card small {
+  color: var(--ink-muted);
+  line-height: 1.75;
+}
+.card label {
+  display: grid;
+  font-weight: 700;
+  gap: 5px;
+  margin: 14px 0 5px;
+  min-width: 0;
+}
+.card input:not([type="checkbox"]) {
+  color: var(--navy);
+  background: white;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #aab8c9;
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-height: 46px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+}
+.card input[readonly] {
+  background: #f4f7fb;
+  border-color: var(--line);
+}
+.card :is(input, button, a):focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.agreement {
+  padding: 16px;
+  margin: 20px 0 12px;
+  background: #f4f7fb;
+  border-radius: 14px;
+}
+.agreement h2 {
+  font-weight: 800;
+  font-size: 18px;
+}
+.agreement p {
+  white-space: pre-wrap;
+}
+.agreement dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 10px;
+  font-size: 15px;
+}
+.agreement dd {
+  font-weight: 700;
+  text-align: end;
+}
+.card .check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.check input {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--navy);
+}
+.card button {
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 46px;
+}
+.card button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.primary {
+  border-radius: 12px;
+  background: var(--navy);
+  color: white;
+  padding: 12px;
+  width: 100%;
+  margin-top: 18px;
+  font-size: 17px;
+}
+.primary:hover {
+  background: var(--navy2);
+}
+.links {
+  margin-top: 8px;
+}
+.links button,
+.card a {
+  color: var(--orange-text);
+  font-weight: 700;
+}
+.card .error {
+  color: var(--danger-fg);
+  background: var(--danger-bg);
+  padding: 10px;
+  border-radius: 10px;
+  margin-top: 10px;
+}
+.card input.otp:not([type="checkbox"]) {
+  text-align: center;
+  letter-spacing: 0.35em;
+  font-size: 26px;
+  font-weight: 700;
+}
+@media (max-width: 520px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .card .check {
+    font-size: 15px;
+  }
+}

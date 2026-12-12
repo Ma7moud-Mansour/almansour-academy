@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { post } from "../campus/form";
 
@@ -108,9 +108,17 @@ export function Action({
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       } else if (action === "preview") setPreview(data);
       else {
-        setMsg(data.invite ? location.origin + data.invite : "تم الحفظ ✓");
-        if (action === "accept") location.replace("/instructor");
-        else if (action === "close") location.reload();
+        setMsg(
+          data.invite
+            ? (data.emailed
+                ? "تم إرسال الدعوة بالبريد الإلكتروني ✓"
+                : "تم إنشاء الدعوة، لكن تعذر تأكيد إرسال البريد. انسخ الرابط وشاركه مع المحاضر مباشرة.") +
+                "\n" +
+                location.origin +
+                data.invite
+            : "تم الحفظ ✓",
+        );
+        if (action === "close") location.reload();
         else router.refresh();
       }
     } catch (err) {
@@ -134,7 +142,10 @@ export function Action({
           )}
         </div>
         {msg && (
-          <output dir="auto" style={{ overflowWrap: "anywhere" }}>
+          <output
+            dir="auto"
+            style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}
+          >
             {msg}
           </output>
         )}
@@ -184,56 +195,6 @@ export function Action({
       <summary>{title}</summary>
       {form}
     </details>
-  );
-}
-export function Invitation() {
-  const [token, setToken] = useState(""),
-    [error, setError] = useState("");
-  const [offer, setOffer] = useState<{
-    notice: string;
-    terms: number;
-    rate: number;
-    budget: number;
-    shared: boolean;
-    referral: string;
-  }>();
-  useEffect(() => {
-    const token = location.hash.slice(1);
-    if (token)
-      post(endpoint, { action: "inspect", token })
-        .then((data) => {
-          setOffer(data.offer);
-          setToken(token);
-        })
-        .catch((e) => setError(e.message));
-  }, []);
-  return offer ? (
-    <Action
-      open
-      title="تفعيل حساب المحاضر"
-      action="accept"
-      hidden={{ token, terms: offer.terms }}
-    >
-      <p>
-        {offer.notice} · تمويل عمولة السفير {offer.referral} · عمولة المنصة{" "}
-        {offer.rate / 100}% ·{" "}
-        {offer.shared ? "مصاريف مشتركة" : "المنصة تتحمل التشغيل"} · سقف المصاريف
-        المباشرة {offer.budget / 100} ج.م شهريًا
-      </p>
-      <label>
-        الاسم المعروض
-        <input required name="name" />
-      </label>
-      <label>
-        <input required name="agree" value="yes" type="checkbox" />
-        أوافق على الاتفاق رقم {offer.terms}
-      </label>
-    </Action>
-  ) : (
-    <p role="status">
-      {error ||
-        "الدخول للمحاضرين المدعوين فقط. افتح رابط الدعوة من حسابك الموثّق أو راجع الإدارة."}
-    </p>
   );
 }
 export type Lesson = {

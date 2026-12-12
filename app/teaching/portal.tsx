@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getClient } from "@/db";
 import { report, size } from "./reports";
 import type { Actor } from "./service";
-import { Action, Invitation, Lessons, type Lesson } from "./actions";
+import { Action, Lessons, type Lesson } from "./actions";
 import {
   amount,
   Metrics,
@@ -189,9 +189,9 @@ function controls(tab: string, me?: Row | null) {
         <>
           <Action
             admin
-            title="إنشاء دعوة لمدة ٧٢ ساعة"
+            title="إنشاء دعوة وإرسالها بالبريد لمدة ٧٢ ساعة"
             action="invite"
-            confirm={confirm}
+            confirm="إرسال دعوة التدريس إلى البريد المسجل؟"
           >
             {input("name", "الاسم")}
             {input("email", "البريد", "", "email")}
@@ -201,7 +201,7 @@ function controls(tab: string, me?: Row | null) {
             admin
             title="تجديد الدعوة أو إعادة دعوة حساب أُلغي قبل القبول"
             action="resend"
-            confirm={confirm}
+            confirm="سيُلغى الرابط السابق وتُرسل دعوة جديدة بالبريد لمدة ٧٢ ساعة. متابعة؟"
           >
             {id}
           </Action>
@@ -501,7 +501,7 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
       return (
         <section className="campus-admin campus-panel">
           <h1>مساحة المحاضر</h1>
-          <Invitation />
+          <p>افتح رابط الدعوة المرسل إلى بريدك الإلكتروني لتفعيل حساب المحاضر.</p>
         </section>
       );
     return (
