@@ -2,7 +2,7 @@ import { getClient } from "@/db";
 import { getAdmin } from "@/app/admin-auth";
 import { getStudent } from "@/app/student-session";
 import { readBody, failure } from "@/app/campus/http";
-import { enforceRateLimit } from "@/app/rate-limit";
+import { enforceAccountLimit, enforceRateLimit } from "@/app/rate-limit";
 import { run, audit, type Actor } from "@/app/teaching/service";
 import { report } from "@/app/teaching/reports";
 import { field } from "@/app/campus/rules";
@@ -29,6 +29,10 @@ export async function POST(request: Request) {
       60000,
     );
     if (limit) return limit;
+    if (b.action === "export") {
+      const limited = enforceAccountLimit("teaching-export", JSON.stringify(actor), 20);
+      if (limited) return limited;
+    }
     return await getClient().begin(async (tx) => {
       if (b.action === "report" || b.action === "export") {
         const data = await report(tx, actor, b);

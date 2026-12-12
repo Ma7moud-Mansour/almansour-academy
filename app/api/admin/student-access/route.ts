@@ -8,6 +8,8 @@ import {
 } from "../../../../db/schema";
 import { requireApiAdmin } from "../../../admin-auth";
 
+import { enforceAccountLimit } from "@/app/rate-limit";
+
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
@@ -45,6 +47,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await requireApiAdmin(["super_admin", "admin"]);
   if (auth instanceof Response) return auth;
+  const limited = enforceAccountLimit("enrollment-write", String(auth.id), 100);
+  if (limited) return limited;
   const body = (await request.json()) as Record<string, unknown>;
   const studentId = positiveInt(body.studentId),
     courseId = positiveInt(body.courseId);
@@ -109,6 +113,8 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   const auth = await requireApiAdmin(["super_admin", "admin"]);
   if (auth instanceof Response) return auth;
+  const limited = enforceAccountLimit("enrollment-write", String(auth.id), 100);
+  if (limited) return limited;
   const body = (await request.json()) as Record<string, unknown>;
   const studentId = positiveInt(body.studentId),
     courseId = positiveInt(body.courseId);

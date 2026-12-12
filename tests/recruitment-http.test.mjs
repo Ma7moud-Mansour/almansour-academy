@@ -553,10 +553,18 @@ test(
         assert.equal(forbiddenAccept.status, 403);
 
         // CSV export works for authorized admin
-        const csvRes = await fetch(origin + "/api/admin/recruitment/export", {
-          headers: { Cookie: staffAdmin.cookie },
-        });
+        const csvRes = await fetch(
+          origin + "/api/admin/recruitment/export?search=Mona",
+          {
+            headers: { Cookie: staffAdmin.cookie },
+          },
+        );
         assert.equal(csvRes.status, 200);
+        assert.match(csvRes.headers.get("cache-control"), /private.*no-store/);
+        assert.equal(csvRes.headers.get("referrer-policy"), "no-referrer");
+        const [entry] =
+          await db`select metadata from audit_logs where action='recruitment_csv_export' order by id desc limit 1`;
+        assert.deepEqual(entry.metadata, { appliedFilters: ["search"] });
         const csvText = await csvRes.text();
         assert.match(csvText, /Mona Hassan/);
         assert.match(csvText, /SHORTLISTED/);

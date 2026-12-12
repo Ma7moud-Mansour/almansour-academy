@@ -3,6 +3,7 @@ import { getStudent } from "@/app/student-session";
 import { requireApiAdmin } from "@/app/admin-auth";
 import { filters, saleRows, csvCell } from "@/app/campus/reports";
 import { failure } from "@/app/campus/http";
+import { enforceAccountLimit } from "@/app/rate-limit";
 export async function GET(request: Request) {
   const q = new URL(request.url).searchParams,
     db = getClient();
@@ -10,12 +11,16 @@ export async function GET(request: Request) {
   if (q.get("scope") === "admin") {
     const a = await requireApiAdmin();
     if (a instanceof Response) return a;
+    const limited = enforceAccountLimit("campus-export", "admin:" + a.id, 20);
+    if (limited) return limited;
   } else {
     const s = await getStudent();
     if (!s) return new Response(null, { status: 401 });
     const [p] =
       await db`select student_id from campus_profiles where student_id=${s.id} and status='active'`;
     if (!p) return new Response(null, { status: 403 });
+    const limited = enforceAccountLimit("campus-export", "student:" + s.id, 20);
+    if (limited) return limited;
     owner = s.id;
   }
   try {

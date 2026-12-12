@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { studentSessions, students } from "../../../../db/schema";
 import { hashPassword, hashToken, randomToken, verifyPasswordOrDummy } from "../../../student-auth";
@@ -30,10 +30,21 @@ export async function POST(request: Request) {
     const maxAge = rememberMe ? REMEMBERED_SESSION_SECONDS : SESSION_SESSION_SECONDS;
     const expiresAt = new Date(Date.now() + maxAge * 1000);
     const upgradedPassword = passwordCheck.needsRehash ? await hashPassword(password) : null;
-    await db.transaction(async (tx) => {
+    const issued = await db.transaction(async (tx) => {
+      // Serialize session issuance with account suspension and password changes.
+      const [current] = await tx.update(students).set({
+        lastLoginAt: new Date(), updatedAt: new Date(),
+        ...(upgradedPassword ? { passwordHash: upgradedPassword.hash, passwordSalt: upgradedPassword.salt } : {}),
+      }).where(and(
+        eq(students.id, student.id), eq(students.active, true),
+        eq(students.email, email), isNotNull(students.emailVerifiedAt),
+        eq(students.passwordHash, student.passwordHash),
+      )).returning({ id: students.id });
+      if (!current) return false;
       await tx.insert(studentSessions).values({ studentId: student.id, tokenHash: await hashToken(token), expiresAt, ipAddress: clientIp(request), userAgent: request.headers.get("user-agent")?.slice(0, 1000) });
-      await tx.update(students).set({ lastLoginAt: new Date(), updatedAt: new Date(), ...(upgradedPassword ? { passwordHash: upgradedPassword.hash, passwordSalt: upgradedPassword.salt } : {}) }).where(eq(students.id, student.id));
+      return true;
     });
+    if (!issued) return Response.json({ error: "تعذر تسجيل الدخول، حاول مرة أخرى" }, { status: 401 });
     const response = NextResponse.json({ message: "تم تسجيل الدخول بنجاح", student: { id: student.id, fullName: student.fullName } });
     response.cookies.set("student_session", token, {
       httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production",

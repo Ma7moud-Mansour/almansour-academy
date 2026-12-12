@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID, randomBytes, createHash, createHmac } from "node:crypto";
+import {
+  randomUUID,
+  randomBytes,
+  createHash,
+  createHmac,
+  pbkdf2Sync,
+} from "node:crypto";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import net from "node:net";
@@ -102,10 +108,13 @@ test(
       .getSetCookie()
       .map((s) => s.split(";")[0])
       .join("; ");
-    const token = randomUUID(),
-      student = "student_session=" + token;
+    const token = randomUUID();
+    let student = "student_session=" + token;
+    const studentPassword = randomUUID(),
+      salt = randomBytes(16);
+    const studentHash = pbkdf2Sync(studentPassword, salt, 600000, 32, "sha256");
     await db`insert into students(full_name,email,phone,study_year,faculty,university,password_hash,password_salt,email_verified_at)
- values('Instructor','test@example.test','01012345678',1,'Engineering','Test','x','x',now())`;
+ values('Instructor','test@example.test','01012345678',1,'Engineering','Test',${studentHash.toString("base64url")},${salt.toString("base64url")},now())`;
     await db`insert into student_sessions(student_id,token_hash,expires_at) values(1,${createHash("sha256").update(token).digest("base64url")},now()+interval '1 hour')`;
     const invite = {
       context: "admin",
@@ -132,6 +141,79 @@ test(
       agree: "yes",
     };
     assert.equal((await api(accept, student)).status, 200);
+    await t.test(
+      "suspension revokes all student, teacher and ambassador sessions",
+      async () => {
+        await db`insert into campus_profiles(student_id,university,code) values(1,'Test','EMQA001')`;
+        const update = (active, cookie = owner) =>
+          fetch(origin + "/api/admin/students", {
+            method: "PUT",
+            headers: { cookie, origin, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: 1,
+              fullName: "Test Instructor",
+              phone: "01012345678",
+              studyYear: 1,
+              faculty: "Engineering",
+              university: "Test",
+              active,
+            }),
+          });
+        const signIn = async () => {
+          const res = await api(
+            {
+              email: "test@example.test",
+              password: studentPassword,
+              rememberMe: true,
+            },
+            "",
+            "/api/auth/signin",
+          );
+          assert.equal(res.status, 200);
+          return res.headers.getSetCookie()[0].split(";")[0];
+        };
+        const check = async (cookie, allowed) => {
+          const headers = { cookie };
+          const me = await (
+            await fetch(origin + "/api/auth/me", { headers })
+          ).json();
+          assert.equal(me.student?.id ?? null, allowed ? 1 : null);
+          const teaching = await api(
+            { action: "export", tab: "courses" },
+            cookie,
+          );
+          assert.equal(teaching.status, allowed ? 200 : 401);
+          if (allowed)
+            assert.match(teaching.headers.get("cache-control"), /no-store/);
+          const report = await fetch(
+            origin + "/api/campus/report?type=ledger",
+            { headers },
+          );
+          assert.equal(report.status, allowed ? 200 : 401);
+          await report.text();
+        };
+        const second = await signIn();
+        assert.equal((await update(false, student)).status, 401);
+        assert.equal((await update(true)).status, 200);
+        await check(student, true);
+        await check(second, true);
+        assert.equal((await update(false)).status, 200);
+        assert.equal(
+          (await db`select id from student_sessions where student_id=1`).length,
+          0,
+        );
+        await check(student, false);
+        // A session retained by the previous release on an already disabled account.
+        const old = randomUUID();
+        await db`insert into student_sessions(student_id,token_hash,expires_at)
+        values(1,${createHash("sha256").update(old).digest("base64url")},now()+interval '1 hour')`;
+        assert.equal((await update(true)).status, 200);
+        for (const cookie of [student, second, "student_session=" + old])
+          await check(cookie, false);
+        student = await signIn();
+        await check(student, true);
+      },
+    );
     assert.equal(
       (await api({ action: "export", tab: "audit" }, student)).status,
       400,

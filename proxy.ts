@@ -4,6 +4,13 @@ import { isRecruitmentHost } from "./app/recruitment/public-url";
 import { SITE_URL } from "./app/seo";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const PRIVATE_RESPONSES = new Set([
+  "/api/campus/report",
+  "/api/admin/recruitment/export",
+  "/api/admin/campus",
+  "/api/teaching",
+  "/control/ambassadors",
+]);
 const MAX_API_BODY_BYTES = 512 * 1024;
 const RECRUITMENT_PAGES = new Set(["/", "/apply", "/activate", "/status"]);
 const RECRUITMENT_PASSTHROUGH_PATHS = new Set([
@@ -110,6 +117,12 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", contentSecurityPolicy(nonce));
+  if (PRIVATE_RESPONSES.has(request.nextUrl.pathname)) {
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    response.headers.set("X-Content-Type-Options", "nosniff");
+  }
   return response;
 }
 

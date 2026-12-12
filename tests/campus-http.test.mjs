@@ -317,8 +317,27 @@ test(
         });
         const text = await report.text();
         assert.equal(report.status, 200);
+        assert.match(report.headers.get("cache-control"), /private.*no-store/);
+        assert.equal(report.headers.get("referrer-policy"), "no-referrer");
+        assert.equal(report.headers.get("x-content-type-options"), "nosniff");
         assert.match(text, /Algorithms/);
         assert.doesNotMatch(text, /buyer@example|0100000000/);
+        // The first report above consumed one of this ambassador's 20 slots.
+        const ledger = (role, scope = "") =>
+          fetch(origin + "/api/campus/report?type=ledger" + scope, {
+            headers: { Cookie: sessions[role].cookie },
+          });
+        for (let i = 1; i < 20; i++) {
+          const allowed = await ledger("ambassador");
+          assert.equal(allowed.status, 200);
+          await allowed.text();
+        }
+        const throttled = await ledger("ambassador");
+        assert.equal(throttled.status, 429);
+        assert.ok(Number(throttled.headers.get("Retry-After")) > 0);
+        const staffReport = await ledger("admin", "&scope=admin");
+        assert.equal(staffReport.status, 200);
+        await staffReport.text();
         assert.equal(
           (
             await fetch(origin + "/api/campus/report?scope=admin", {
@@ -426,6 +445,10 @@ test(
           });
           const html = await res.text();
           assert.equal(res.status, 200, tab);
+          if (tab === "wallet") {
+            assert.match(res.headers.get("cache-control"), /no-store/);
+            assert.equal(res.headers.get("referrer-policy"), "no-referrer");
+          }
           assert.ok(html.includes("campus-tabs"), tab);
           if (tab === "policy") assert.match(html, /value="2020-01-01"/);
           assert.doesNotMatch(

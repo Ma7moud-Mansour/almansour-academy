@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     }
     return Response.json(
       { ok: true, message: result.message ?? warning },
-      { headers: { "Cache-Control": "no-store" } },
+      { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (e) {
     return failure(e);

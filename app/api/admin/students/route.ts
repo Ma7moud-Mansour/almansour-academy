@@ -1,6 +1,6 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { getDb } from "../../../../db";
-import { students } from "../../../../db/schema";
+import { students, studentSessions } from "../../../../db/schema";
 import { requireApiAdmin } from "../../../admin-auth";
 import { writeAudit } from "../../../audit";
 import { parseStudentProfile } from "../../../student-profile";
@@ -32,9 +32,19 @@ export async function PUT(request: Request) {
   const profile = parseStudentProfile(body);
   if ("error" in profile) return Response.json({ error: profile.error }, { status: 400 });
   try {
-    const [updated] = await getDb().update(students).set({
-      ...profile, active: body.active === true, updatedAt: new Date(),
-    }).where(eq(students.id, id)).returning({ id: students.id });
+    const active = body.active === true;
+    const updated = await getDb().transaction(async (tx) => {
+      const [current] = await tx.select({ active: students.active })
+        .from(students).where(eq(students.id, id)).for("update");
+      if (!current) return false;
+      await tx.update(students).set({ ...profile, active, updatedAt: new Date() })
+        .where(eq(students.id, id));
+      // Also clear sessions left behind by accounts disabled before this release.
+      if (!active || !current.active) {
+        await tx.delete(studentSessions).where(eq(studentSessions.studentId, id));
+      }
+      return true;
+    });
     if (!updated) return Response.json({ error: "الطالب غير موجود" }, { status: 404 });
     await writeAudit(auth.id,"update","student",id,{active:body.active===true,studyYear:profile.studyYear,faculty:profile.faculty,university:profile.university});
     return Response.json({ ok: true });

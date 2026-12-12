@@ -2,7 +2,14 @@ type Bucket={count:number;resetAt:number};
 const buckets=new Map<string,Bucket>();
 
 export function enforceRateLimit(request:Request,scope:string,identifier:string,limit:number,windowMs:number){
-  const now=Date.now(),ip=clientIp(request),key=`${scope}:${ip}:${identifier.trim().toLowerCase()}`,current=buckets.get(key);
+  return consume(`ip:${scope}:${clientIp(request)}:${identifier.trim().toLowerCase()}`,limit,windowMs);
+}
+// Only use a server-authenticated principal. Changing networks must not reset this budget.
+export function enforceAccountLimit(scope: string, principal: string, limit: number) {
+  return consume(`account:${scope}:${principal}`, limit, 60_000);
+}
+function consume(key:string,limit:number,windowMs:number){
+  const now=Date.now(),current=buckets.get(key);
   if(!current||current.resetAt<=now){buckets.set(key,{count:1,resetAt:now+windowMs});cleanup(now);return null;}
   if(current.count>=limit){
     const retryAfter=Math.max(1,Math.ceil((current.resetAt-now)/1000));
