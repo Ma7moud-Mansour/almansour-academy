@@ -65,7 +65,7 @@ export default async function Page({ params, searchParams }: Props) {
     sameAs: links.map((k) => p[k]).filter(Boolean),
   };
   return (
-    <main dir={en ? "ltr" : "rtl"} lang={en ? "en" : "ar"}>
+    <main className={s.profilePage} dir={en ? "ltr" : "rtl"} lang={en ? "en" : "ar"}>
       <SiteHeader student={student} en={en} />
       <script
         nonce={request.get("x-nonce") || undefined}
@@ -74,7 +74,7 @@ export default async function Page({ params, searchParams }: Props) {
           __html: JSON.stringify(data).replace(/</g, "\\u003c"),
         }}
       />
-      <div className="container courses-catalog">
+      <div className={`container ${s.catalogSection}`}>
         <div className={s.toolbar}>
           <Link href={en ? "/instructors?lang=en" : "/instructors"}>
             {en ? "← All instructors" : "→ كل المحاضرين"}

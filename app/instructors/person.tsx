@@ -9,6 +9,7 @@ import {
 import s from "./people.module.css";
 
 type Props = { person: PublicBio; en?: boolean };
+
 export function Portrait({
   person: p,
   small = false,
@@ -41,24 +42,31 @@ export function Portrait({
     </div>
   );
 }
+
 function Badges({ person: p, en }: Props) {
+  if (!p.founder && !p.featured) return null;
   return (
-    <>
+    <div className={s.badges}>
       {p.founder && (
-        <span className="course-tag">
+        <span className={s.founderBadge}>
           {en ? "Founder & Instructor" : "المؤسس والمحاضر"}
         </span>
       )}
       {p.featured && (
         <span className={s.featured}>{en ? "Featured" : "محاضر مميز"}</span>
       )}
-    </>
+    </div>
   );
 }
+
 function Stats({ person: p, en }: Props) {
   return (
     <div className={s.stats}>
       <span>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+        </svg>
         <b>{p.courseCount}</b>{" "}
         {en
           ? p.courseCount === 1
@@ -70,6 +78,11 @@ function Stats({ person: p, en }: Props) {
       </span>
       {p.students !== null && (
         <span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
           <b>{p.students}</b>{" "}
           {en
             ? p.students === 1
@@ -83,6 +96,7 @@ function Stats({ person: p, en }: Props) {
     </div>
   );
 }
+
 function Skills({
   person: p,
   compact,
@@ -101,6 +115,7 @@ function Skills({
     </ul>
   ) : null;
 }
+
 export function PersonCard({
   person: p,
   en,
@@ -109,39 +124,59 @@ export function PersonCard({
   const Heading = home ? "h3" : "h2";
   return (
     <article className={s.card}>
-      <div className={s.top}>
-        <div className={s.avatar}>
-          <Portrait person={p} small />
-        </div>
-        <div className={s.badges}>
-          <Badges person={p} en={en} />
-        </div>
-      </div>
-      <Heading>
-        <bdi>{p.name}</bdi>
-      </Heading>
-      <strong>
-        <bdi>{p.headline}</bdi>
-      </strong>
-      <div className={s.field}>
-        <bdi>{p.field}</bdi>
-      </div>
-      <p>
-        <bdi>{p.intro}</bdi>
-      </p>
-      <Skills person={p} compact />
-      <Stats person={p} en={en} />
-      <Link
-        className={s.cta}
-        href={"/instructors/" + p.slug + (en ? "?lang=en" : "")}
+      <div
+        className={
+          p.founder || p.featured
+            ? `${s.cardBanner} ${s.cardBannerFounder}`
+            : s.cardBanner
+        }
       >
-        {en ? "View Profile" : "عرض الملف الشخصي"}
-        <span className="sr-only"> {p.name}</span>
-        <span aria-hidden="true">{en ? "→" : "←"}</span>
-      </Link>
+        <Badges person={p} en={en} />
+      </div>
+
+      <div className={s.cardBody}>
+        <div className={s.top}>
+          <div className={s.avatar}>
+            <Portrait person={p} small />
+          </div>
+          {p.field && (
+            <div className={s.field}>
+              <bdi>{p.field}</bdi>
+            </div>
+          )}
+        </div>
+
+        <Heading>
+          <bdi>{p.name}</bdi>
+        </Heading>
+        <strong className={s.cardHeadline}>
+          <bdi>{p.headline}</bdi>
+        </strong>
+
+        <p>
+          <bdi>{p.intro}</bdi>
+        </p>
+
+        <Skills person={p} compact />
+        <Stats person={p} en={en} />
+
+        <Link
+          className={s.cta}
+          href={"/instructors/" + p.slug + (en ? "?lang=en" : "")}
+        >
+          <span>
+            {en ? "View Profile" : "عرض الملف الشخصي"}
+            <span className="sr-only"> {p.name}</span>
+          </span>
+          <span className={s.ctaArrow} aria-hidden="true">
+            {en ? "→" : "←"}
+          </span>
+        </Link>
+      </div>
     </article>
   );
 }
+
 export function Byline({ person: p }: Props) {
   return (
     <Link className={s.byline} href={"/instructors/" + p.slug}>
@@ -157,6 +192,7 @@ export function Byline({ person: p }: Props) {
     </Link>
   );
 }
+
 export function ProfileView({
   person: p,
   en,
@@ -176,9 +212,7 @@ export function ProfileView({
           <Portrait person={p} />
         </div>
         <div>
-          <div className={s.badges}>
-            <Badges person={p} en={en} />
-          </div>
+          <Badges person={p} en={en} />
           {preview ? (
             <h2>{p.name}</h2>
           ) : (
@@ -211,51 +245,58 @@ export function ProfileView({
           </div>
         </div>
       </section>
-      <div className={s.bio}>
-        {sections.some((k) => p[k]) && (
-          <div>
-            {sections.map(
-              (k) =>
-                p[k] && (
-                  <section key={k}>
-                    <h2>{fields[k][i]}</h2>
-                    <p>
-                      <bdi>{p[k]}</bdi>
-                    </p>
-                  </section>
-                ),
-            )}
-          </div>
-        )}
-        {(p.skills || links.some((k) => p[k])) && (
-          <aside>
-            {p.skills && (
-              <>
-                <h2>{en ? "Skills & expertise" : "المهارات والتخصصات"}</h2>
-                <Skills person={p} />
-              </>
-            )}
-            {links.some((k) => p[k]) && (
-              <>
-                <h2>{en ? "Professional links" : "روابط مهنية"}</h2>
-                {links.map(
-                  (k) =>
-                    p[k] && (
-                      <a
-                        key={k}
-                        target="_blank"
-                        rel="noopener noreferrer me"
-                        href={p[k]}
-                      >
-                        {fields[k][i]} ↗
-                      </a>
-                    ),
-                )}
-              </>
-            )}
-          </aside>
-        )}
-      </div>
+
+      {(sections.some((k) => p[k]) || p.skills || links.some((k) => p[k])) && (
+        <div className={s.bio}>
+          {sections.some((k) => p[k]) && (
+            <div>
+              {sections.map(
+                (k) =>
+                  p[k] && (
+                    <section key={k}>
+                      <h2>{fields[k][i]}</h2>
+                      <p>
+                        <bdi>{p[k]}</bdi>
+                      </p>
+                    </section>
+                  ),
+              )}
+            </div>
+          )}
+          {(p.skills || links.some((k) => p[k])) && (
+            <aside>
+              {p.skills && (
+                <div>
+                  <h2>{en ? "Skills & expertise" : "المهارات والتخصصات"}</h2>
+                  <Skills person={p} />
+                </div>
+              )}
+              {links.some((k) => p[k]) && (
+                <div>
+                  <h2>{en ? "Professional links" : "روابط مهنية"}</h2>
+                  <div className={s.linkList}>
+                    {links.map(
+                      (k) =>
+                        p[k] && (
+                          <a
+                            key={k}
+                            target="_blank"
+                            rel="noopener noreferrer me"
+                            href={p[k]}
+                          >
+                            <span>{fields[k][i]}</span>
+                            <span aria-hidden="true">↗</span>
+                          </a>
+                        ),
+                    )}
+                  </div>
+                </div>
+              )}
+            </aside>
+          )}
+        </div>
+      )}
+
       {!!p.courseCount && (
         <section id="instructor-courses" className={s.courses}>
           <h2>{en ? "Available courses" : "الكورسات المتاحة"}</h2>

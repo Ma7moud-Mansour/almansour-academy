@@ -51,6 +51,11 @@ export default async function Directory({ searchParams }: Props) {
     if (n > 1) search.set("page", String(n));
     return "/instructors" + (search.size ? "?" + search : "");
   }
+  const gridClass =
+    items.length > 0 && items.length <= 2
+      ? `${s.grid} ${s.gridCompact}`
+      : s.grid;
+
   return (
     <main
       className={s.directory}
@@ -58,68 +63,113 @@ export default async function Directory({ searchParams }: Props) {
       dir={en ? "ltr" : "rtl"}
     >
       <SiteHeader student={student} en={en} />
-      <section className="catalog-hero">
-        <div className="container">
-          <span>
-            {t("وراء كل خطوة في رحلتك", "THE MINDS BEHIND YOUR SUCCESS")}
-          </span>
-          <h1>{t("تعرّف على محاضري المنصور", "Meet Your Instructors")}</h1>
-          <p>
-            {t(
-              "نخبة من المحاضرين يجمعون بين المعرفة والخبرة العملية لمساعدتك على التعلم والتطور وتحقيق أهدافك.",
-              "Learn from instructors who combine academic knowledge with practical experience to help you reach your goals.",
+
+      <section className={s.directoryHero}>
+        <div className={`container ${s.directoryHeroInner}`}>
+          <div>
+            <span className={s.heroKicker}>
+              {t("وراء كل خطوة في رحلتك", "THE MINDS BEHIND YOUR SUCCESS")}
+            </span>
+            <h1>{t("تعرّف على محاضري المنصور", "Meet Your Instructors")}</h1>
+            <p>
+              {t(
+                "نخبة من المحاضرين يجمعون بين المعرفة الأكاديمية والخبرة العملية لمساعدتك على التعلم والتطور وتحقيق أهدافك.",
+                "Learn from instructors who combine academic knowledge with practical experience to help you reach your goals.",
+              )}
+            </p>
+            {(available > 0 || q) && (
+              <form
+                id="directory-search"
+                className={s.heroSearch}
+                action="/instructors"
+              >
+                {en && <input type="hidden" name="lang" value="en" />}
+                <input
+                  type="search"
+                  defaultValue={q}
+                  name="q"
+                  maxLength={100}
+                  placeholder={t(
+                    "ابحث بالاسم أو التخصص أو المهارة",
+                    "Search by name, specialization or skill",
+                  )}
+                  aria-label={t("البحث عن محاضر", "Find instructors")}
+                />
+                <button>{t("بحث", "Search")}</button>
+              </form>
             )}
-          </p>
-          {(available > 0 || q) && (
-            <form id="directory-search" action="/instructors">
-              {en && <input type="hidden" name="lang" value="en" />}
-              <input
-                type="search"
-                defaultValue={q}
-                name="q"
-                maxLength={100}
-                placeholder={t(
-                  "ابحث بالاسم أو التخصص أو المهارة",
-                  "Search by name, specialization or skill",
+          </div>
+
+          <aside
+            className={s.heroHighlights}
+            aria-label={t("إحصائيات المحاضرين", "Instructor highlights")}
+          >
+            <div className={s.heroStatBox}>
+              <strong>{available}</strong>
+              <span>{t("محاضر معتمد", "Verified instructors")}</span>
+            </div>
+            <div className={s.heroStatBox}>
+              <strong>{fields.length}</strong>
+              <span>{t("تخصصات ومسارات", "Teaching fields")}</span>
+            </div>
+            <div className={s.heroStatWide}>
+              <i aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                  <path d="M6 12v5c3 2 9 2 12 0v-5" />
+                </svg>
+              </i>
+              <span>
+                {t(
+                  "كل محاضر يراجع ملفه وكورساته فريق الأكاديمية لضمان محتوى منظم ونتائج حقيقية للطلاب.",
+                  "Every instructor profile and course is reviewed by the academy team for structured, measurable learning.",
                 )}
-                aria-label={t("البحث عن محاضر", "Find instructors")}
-              />
-              <button>{t("بحث", "Search")}</button>
-            </form>
-          )}
+              </span>
+            </div>
+          </aside>
         </div>
       </section>
-      <section className="courses-catalog container">
+
+      <section className={`container ${s.catalogSection}`}>
         <div className={s.toolbar}>
-          <strong>
-            {t("عدد المحاضرين", "Instructors")} · {total}
-          </strong>
-          {available > 0 &&
-            (field || (available >= 4 && fields.length > 1)) && (
-              <FieldSelect
-                form="directory-search"
-                name="field"
-                defaultValue={field}
-                aria-label={t("التخصص", "Specialization")}
-              >
-                <option value="">
-                  {t("كل التخصصات", "All specializations")}
-                </option>
-                {fields.map((f) => (
-                  <option key={f}>{f}</option>
-                ))}
-              </FieldSelect>
+          <div className={s.toolbarGroup}>
+            <strong className={s.countPill}>
+              {t("عدد المحاضرين", "Instructors")} · {total}
+            </strong>
+            {available > 0 &&
+              (field || (available >= 4 && fields.length > 1)) && (
+                <FieldSelect
+                  form="directory-search"
+                  name="field"
+                  defaultValue={field}
+                  aria-label={t("التخصص", "Specialization")}
+                >
+                  <option value="">
+                    {t("كل التخصصات", "All specializations")}
+                  </option>
+                  {fields.map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </FieldSelect>
+              )}
+          </div>
+
+          <div className={s.toolbarGroup}>
+            {(q || field || page > 1) && (
+              <Link className={s.toolbarReset} href={base}>
+                {t("مسح الفلاتر", "Reset filters")}
+              </Link>
             )}
-          {(q || field || page > 1) && (
-            <Link href={base}>{t("مسح الفلاتر", "Reset filters")}</Link>
-          )}
-          <Link href={href(page, !en)}>{en ? "العربية" : "English"}</Link>
+            <Link href={href(page, !en)}>{en ? "العربية" : "English"}</Link>
+          </div>
         </div>
-        <div className={s.grid}>
+
+        <div className={gridClass}>
           {items.map((person) => (
             <PersonCard key={person.slug} person={person} en={en} />
           ))}
         </div>
+
         {!items.length && (
           <div className="student-empty">
             <h2>
@@ -137,8 +187,9 @@ export default async function Directory({ searchParams }: Props) {
             </Link>
           </div>
         )}
+
         {(page > 1 || page * pageSize < total) && (
-          <nav className={s.pager}>
+          <nav className={s.pager} aria-label={t("التنقل بين الصفحات", "Pagination")}>
             {page > 1 && (
               <Link href={href(page - 1)}>{t("السابق", "Previous")}</Link>
             )}
@@ -148,6 +199,7 @@ export default async function Directory({ searchParams }: Props) {
           </nav>
         )}
       </section>
+
       <SiteFooter en={en} />
     </main>
   );
