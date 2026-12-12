@@ -702,8 +702,8 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
   const actions = (r: Row) => {
     if (tab === "people")
       return (
-        <Link href={href("overview", { teacher: String(r.id), course: "" })}>
-          ملف المحاضر
+        <Link href={`/control/teaching/${r.id}?lang=${l}`} prefetch={false}>
+          {t("ملف المحاضر", "Instructor profile")}
         </Link>
       );
     if (tab === "courses")

@@ -441,7 +441,41 @@ test(
     await staff.locator(".month-admin-card").first().waitFor();
     assert.equal(await staff.locator(".month-admin-card button").count(), 0);
     await staff.waitForLoadState("networkidle");
+    await staff.goto(origin + "/control/teaching/1");
+    assert.equal(await staff.locator("article[lang]").count(), 0);
+    assert.ok(
+      !(await staff.locator("body").innerText()).includes(invite.email),
+    );
     await staff.close();
+    await page.goto(origin + "/control/teaching?tab=people");
+    await page.getByRole("link", { name: "ملف المحاضر" }).first().click();
+    await page.waitForURL("**/control/teaching/1?lang=ar");
+    const profile = page.locator("article[lang=ar]");
+    await profile.getByText(invite.email, { exact: true }).waitFor();
+    assert.ok((await profile.innerText()).includes("QA course"));
+    await profile.getByText("01012345678").waitFor();
+    for (const width of [320, 375, 1024, 1366]) {
+      await page.setViewportSize({ width, height: 820 });
+      await page.evaluate(() => document.fonts.ready);
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
+      if (process.env.PROFILE_PREVIEW) {
+        await page.evaluate(async () => {
+          window.scrollTo({ top: 0, behavior: "instant" });
+          await Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {})));
+        });
+        await page.screenshot({ path: "profile-" + width + ".png" });
+      }
+    }
+    await profile.getByText("English").click();
+    await page
+      .locator("article[lang=en]")
+      .getByText("Instructor details")
+      .waitFor();
+    await page.setViewportSize({ width: 1280, height: 880 });
     await page.goto(origin + "/control/quizzes");
     await page.locator(".assignment-month .add-question").first().click();
     await page.locator("[name=title]").fill("Calendar");
@@ -726,6 +760,11 @@ test(
         assert.ok(row.email_verified_at);
         assert.equal(row.digest, null);
         assert.equal(row.student, null);
+        await page.goto(origin + "/control/teaching/" + row.id);
+        const standalone = page.locator("article[lang=ar]");
+        await standalone.getByText("01087561234").waitFor();
+        assert.ok((await standalone.innerText()).includes("QA University"));
+        assert.ok(!(await standalone.innerText()).includes(invite.email));
         assert.equal(
           (await db`select id from students where email=${address}`).length,
           0,
