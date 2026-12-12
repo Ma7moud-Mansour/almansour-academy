@@ -39,6 +39,7 @@ export default function StudentHeader({
           >
             الكورسات
           </Link>
+          <Link href="/instructors" onClick={()=>setMenu(false)}>محاضرونا</Link>
           <Link
             href="/dashboard"
             className={

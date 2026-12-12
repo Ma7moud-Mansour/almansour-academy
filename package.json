@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit && npm run typecheck && npm run lint",
     "test:unit": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:profiles:http": "node --test tests/public-instructors-http.test.mjs",
     "test:teaching:http": "node --test tests/teaching-http.test.mjs",
     "test:campus:http": "node --test tests/campus-http.test.mjs",
     "test:recruitment:http": "node --test tests/recruitment-http.test.mjs",

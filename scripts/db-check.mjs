@@ -4,6 +4,7 @@ const url = process.env.DATABASE_URL;
 if (!url) { console.error("DATABASE_URL is required"); process.exit(1); }
 
 const expected = [
+  "teaching_portraits", "teaching_bios", "teaching_slugs", "teaching_public", "teaching_directory", "teaching_listed_courses",
   "teaching_accounts", "teaching_sessions", "teaching_password_resets", "teaching_invite_codes", "teaching_profiles", "teaching_terms", "teaching_courses", "teaching_requests", "teaching_promos",
   "teaching_sales", "teaching_fees", "teaching_expenses", "teaching_closings", "teaching_lines",
   "teaching_cost_reversals", "teaching_open_costs", "teaching_payouts", "teaching_audit", "teaching_mfa", "teaching_report", "teaching_wallet",

@@ -46,3 +46,4 @@ jobs:
       - run: npm run db:check
       - run: npm run build
       - run: npm run test:campus:http
+      - run: npm run test:profiles:http

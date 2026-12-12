@@ -9,6 +9,8 @@ import SiteFooter from "../../site-footer";
 import SiteHeader from "../../site-header";
 import { canAccessCourse } from "../../student-content";
 import { getStudent } from "../../student-session";
+import { lookup } from "../../instructors/data";
+import { Byline } from "../../instructors/person";
 import CourseCheckout from "./course-checkout";
 
 export const dynamic = "force-dynamic";
@@ -45,8 +47,9 @@ export default async function CoursePage({ params }: Props) {
   const { courseSlug } = await params;
   const course = await getPublicCourse(courseSlug);
   if (!course) notFound();
-  const [student, nonce] = await Promise.all([
+  const [student, instructor, nonce] = await Promise.all([
     getStudent(),
+    course.instructorSlug ? lookup(course.instructorSlug) : null,
     headers().then((value) => value.get("x-nonce") || undefined),
   ]);
   const enrolled = student ? await canAccessCourse(student, course.id) : false;
@@ -110,7 +113,7 @@ export default async function CoursePage({ params }: Props) {
               <span>{course.level}</span>
               <span>{course.language}</span>
             </div>
-            {course.instructorName && <small>تقديم: {course.instructorName}</small>}
+            {instructor ? <Byline person={instructor.person}/> : !course.instructorSlug && course.instructorName && <small>تقديم: {course.instructorName}</small>}
           </div>
 
           <aside className="course-enroll-card" id="enroll-card">

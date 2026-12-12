@@ -947,14 +947,14 @@
 }
 
 /* Table Links */
-.teaching a:not(.teaching-group-pill):not(.teaching-subtab):not(.teaching-ghost-btn):not(.teaching-clear-link):not(.teaching-mini-link) {
+.teaching:not(.teaching-public) a:not(.teaching-group-pill):not(.teaching-subtab):not(.teaching-ghost-btn):not(.teaching-clear-link):not(.teaching-mini-link) {
   color: #0d4b8c;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.teaching a:not(.teaching-group-pill):not(.teaching-subtab):not(.teaching-ghost-btn):not(.teaching-clear-link):not(.teaching-mini-link):hover {
+.teaching:not(.teaching-public) a:not(.teaching-group-pill):not(.teaching-subtab):not(.teaching-ghost-btn):not(.teaching-clear-link):not(.teaching-mini-link):hover {
   color: #894000;
 }
 

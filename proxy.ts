@@ -19,7 +19,7 @@ const RECRUITMENT_PASSTHROUGH_PATHS = new Set([
   "/api/health",
 ]);
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const expectedHost = requestHost(request.headers);
   const recruitmentHost = isRecruitmentHost(expectedHost);
   const campusHost = !recruitmentHost && isCampusHost(expectedHost);
@@ -115,7 +115,43 @@ export function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  // Resolve before the root loading boundary streams a 200. Page and image
+  // queries still independently enforce eligibility for every read.
+  const match = /^\/instructors\/([^/]+)$/.exec(request.nextUrl.pathname);
+  let missing = false;
+  if (match && ["GET", "HEAD"].includes(request.method)) {
+    let slug = "";
+    try {
+      slug = decodeURIComponent(match[1]);
+    } catch {
+      /* invalid path */
+    }
+    if (/^[a-z0-9ء-ي-]{2,96}$/.test(slug)) {
+      const { getClient } = await import("./db");
+      const [current] = await getClient()`select d.slug from teaching_slugs s
+        join teaching_directory d using(teacher) where s.slug=${slug}`;
+      if (current && current.slug !== slug) {
+        const to = request.nextUrl.clone();
+        to.pathname = "/instructors/" + current.slug;
+        return NextResponse.redirect(to, {
+          status: 307,
+          headers: { "Cache-Control": "no-store" },
+        });
+      }
+      missing = !current;
+    } else missing = true;
+  }
+  const init = { request: { headers: requestHeaders } };
+  const response = missing
+    ? NextResponse.rewrite(new URL("/404", request.url), {
+        ...init,
+        status: 404,
+      })
+    : NextResponse.next(init);
+  if (missing) {
+    response.headers.set("Cache-Control", "no-store");
+    response.headers.set("X-Robots-Tag", "noindex");
+  }
   response.headers.set("Content-Security-Policy", contentSecurityPolicy(nonce));
   if (PRIVATE_RESPONSES.has(request.nextUrl.pathname)) {
     response.headers.set("Cache-Control", "private, no-store");

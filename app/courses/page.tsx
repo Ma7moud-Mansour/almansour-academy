@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { calculatePrice, formatEgp } from "../pricing";
+import CourseCard from "./course-card";
 import { getPublicCourses } from "../public-content";
 import { absoluteUrl, SITE_NAME } from "../seo";
 import SiteFooter from "../site-footer";
@@ -160,73 +160,12 @@ export default async function CoursesPage({
   );
 }
 
-type Course = Awaited<ReturnType<typeof getPublicCourses>>[number];
-
-function CourseCard({ course, index }: { course: Course; index: number }) {
-  const price = calculatePrice(course);
-  const discountPercent =
-    price.discountActive && price.originalPrice > 0
-      ? Math.round(
-          ((price.originalPrice - price.finalPrice) / price.originalPrice) *
-            100,
-        )
-      : 0;
-  return (
-    <article className="course-card">
-      {course.thumbnailUrl ? (
-        <div
-          className="course-thumb"
-          role="img"
-          aria-label={`غلاف كورس ${course.title}`}
-          style={{
-            backgroundImage: `url(${JSON.stringify(course.thumbnailUrl)})`,
-          }}
-        >
-          {discountPercent > 0 && (
-            <span className="discount-badge">خصم {discountPercent}%</span>
-          )}
-        </div>
-      ) : (
-        <div className={`course-icon c${index % 3}`}>
-          {String(index + 1).padStart(2, "0")}
-          {discountPercent > 0 && (
-            <span className="discount-badge">خصم {discountPercent}%</span>
-          )}
-        </div>
-      )}
-      <span className="course-tag">
-        {course.categoryName || course.tag || course.level}
-      </span>
-      <h2>{course.title}</h2>
-      <p>{course.description}</p>
-      <div className="course-meta">
-        <span>{course.lessonCount} محاضرة</span>
-        <span>{formatDuration(course.totalDurationMinutes)}</span>
-      </div>
-      <div className="catalog-card-price">
-        {price.discountActive && <s>{formatEgp(price.originalPrice)}</s>}
-        <b>{formatEgp(price.finalPrice)}</b>
-      </div>
-      <Link className="course-details-link" href={`/courses/${course.slug}`}>
-        عرض تفاصيل الكورس <span aria-hidden="true">←</span>
-      </Link>
-    </article>
-  );
-}
-
 function filterHref(category: string, q: string) {
   const params = new URLSearchParams();
   if (category) params.set("category", category);
   if (q) params.set("q", q);
   const qs = params.toString();
   return qs ? `/courses?${qs}` : "/courses";
-}
-
-function formatDuration(minutes: number) {
-  if (!minutes) return "مدة مرنة";
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return hours ? `${hours} س${rest ? ` و${rest} د` : ""}` : `${rest} دقيقة`;
 }
 
 function clean(value: unknown) {

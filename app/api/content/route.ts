@@ -4,7 +4,7 @@ export const dynamic="force-dynamic";
 
 export async function GET(){
   try{
-    return Response.json(await getHomepageContent(),{headers:{"Cache-Control":"public, s-maxage=300, stale-while-revalidate=600"}});
+    return Response.json(await getHomepageContent(),{headers:{"Cache-Control":"no-store"}});
   }catch(error){
     console.error("Public content load failed",error);
     return Response.json({error:"تعذر تحميل المحتوى"},{status:503});

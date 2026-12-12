@@ -4,6 +4,7 @@ import RecruitmentLanding, {
   generateMetadata as recruitmentMetadata,
 } from "./ambassadors/recruit/page";
 import { isRecruitmentHost } from "./recruitment/public-url";
+import Featured from "./instructors/featured";
 import HomeClient from "./home-client";
 import { getHomepageContent } from "./public-content";
 import { getStudent } from "./student-session";
@@ -40,5 +41,5 @@ export default async function Home({
       return null;
     }),
   ]);
-  return <HomeClient {...content} student={student} />;
+  return <HomeClient featured={<Featured/>} {...content} student={student} />;
 }

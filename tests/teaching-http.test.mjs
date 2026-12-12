@@ -787,6 +787,12 @@ test(
         const instructorCookie =
           "instructor_session=" +
           cookies.find((c) => c.name === "instructor_session").value;
+        const self = await api({ action: "public.read" }, instructorCookie);
+        assert.equal((await self.json()).teacher, row.id);
+        assert.equal(
+          (await api({ action: "public.read", teacher: 1 }, instructorCookie)).status,
+          400,
+        );
         const report = (cookie) =>
           api({ action: "report", tab: "courses" }, cookie);
         assert.equal((await report(instructorCookie)).status, 200);

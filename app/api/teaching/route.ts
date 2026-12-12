@@ -5,6 +5,7 @@ import { getStudent } from "@/app/student-session";
 import { readBody, failure } from "@/app/campus/http";
 import { enforceAccountLimit, enforceRateLimit } from "@/app/rate-limit";
 import { run, audit, type Actor } from "@/app/teaching/service";
+import { publicAction } from "@/app/teaching/public-profile";
 import { report } from "@/app/teaching/reports";
 import { field } from "@/app/campus/rules";
 import { absoluteUrl } from "@/app/seo";
@@ -77,6 +78,8 @@ export async function POST(request: Request) {
       if (limited) return limited;
     }
     return await getClient().begin(async (tx) => {
+      if (typeof b.action === "string" && b.action.startsWith("public."))
+        return Response.json(await publicAction(tx, actor, b), { headers });
       if (b.action === "report" || b.action === "export") {
         const data = await report(tx, actor, b);
         if (b.action === "export") {

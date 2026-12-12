@@ -38,6 +38,8 @@ const Icon = ({ name }: { name: string }) => {
 };
 
 type PublicCourse = {
+  instructorSlug:string|null;
+  instructorName:string|null;
   id: number;
   title: string;
   slug: string;
@@ -73,6 +75,7 @@ const fallbackFaqs: [string, string][] = [
 type CurrentStudent = { id: number; fullName: string; email: string };
 
 type Props = {
+  featured: React.ReactNode;
   courses: PublicCourse[];
   faqs: { question: string; answer: string }[];
   testimonials: { studentName: string; studentLevel: string; quote: string }[];
@@ -81,6 +84,7 @@ type Props = {
 
 export default function HomeClient({
   courses,
+  featured,
   faqs: faqRows,
   testimonials,
   student,
@@ -272,6 +276,7 @@ export default function HomeClient({
                     {course.categoryName || course.tag || course.level}
                   </span>
                   <h3>{course.title}</h3>
+                  {course.instructorSlug && <Link className="course-author" href={`/instructors/${course.instructorSlug}`}>{course.instructorName}</Link>}
                   <p>{course.description}</p>
                   <div className="course-meta">
                     <span>
@@ -311,6 +316,7 @@ export default function HomeClient({
         </div>
       </section>
 
+      {featured}
       <section className="section method" id="method">
         <div className="container method-grid">
           <div className="method-copy">

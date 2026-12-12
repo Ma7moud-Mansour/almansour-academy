@@ -160,9 +160,10 @@ svg {
 }
 
 .nav-links {
+  white-space: nowrap;
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: clamp(10px, 1.25vw, 20px);
 }
 
 .nav-links > a,
@@ -229,6 +230,10 @@ svg {
 }
 
 .student-greeting {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 185px;
   font-size: 14px;
   font-weight: 800;
   color: var(--navy);
@@ -771,6 +776,15 @@ svg {
   font-size: 21px;
   line-height: 1.4;
   margin: 14px 0 8px;
+}
+
+.course-card .course-author {
+  color: var(--orange-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
 }
 
 .course-card > p {
@@ -4801,8 +4815,10 @@ footer {
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1179px) {
   .nav-links {
+    max-height: calc(100dvh - 98px);
+    overflow-y: auto;
     position: absolute;
     top: 82px;
     right: 20px;
@@ -4871,11 +4887,16 @@ footer {
     display: grid;
   }
 
+}
+
+@media (max-width: 1000px) {
   /* Student header mobile drawer */
   .student-menu-btn {
     display: grid;
   }
   .student-header-links {
+    max-height: calc(100dvh - 90px);
+    overflow-y: auto;
     position: absolute;
     top: 76px;
     right: 20px;
@@ -4905,7 +4926,9 @@ footer {
   .student-header-links form button {
     width: 100%;
   }
+}
 
+@media (max-width: 900px) {
   .hero-grid {
     grid-template-columns: 1fr;
     padding-top: 52px;

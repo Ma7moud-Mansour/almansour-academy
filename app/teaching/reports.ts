@@ -156,13 +156,19 @@ export async function report(tx: Tx, a: Actor, q: Record<string, unknown>) {
   requireValue(admin, "Unauthorized");
   if (tab === "people")
     return {
-      rows: await tx`select p.id,p.name,p.email,p.status,p.accepted,p.agreement,p.can_edit,p.destination,r.rate,r.shared,r.budget,
+      rows: await tx`select p.id,p.name,json_build_object('status',coalesce(b.status,'none'),'live',d.teacher is not null,'featured',spt.featured,'priority',coalesce(spt.priority,100),'completion',coalesce(b.completion,0),'updated',spt.updated) publication,p.email,p.status,p.accepted,p.agreement,p.can_edit,p.destination,r.rate,r.shared,r.budget,
  (select count(*) from teaching_courses where teacher=p.id) courses,
  (select sum(balance) from teaching_wallet where teacher=p.id) balance,
  (select max(updated) from teaching_payouts where teacher=p.id and status='paid') latest,s.*
  from teaching_profiles p join lateral(select rate,shared,budget from teaching_terms where teacher=p.id order by starts desc limit 1)r on true
+ left join teaching_public spt on spt.teacher=p.id
+ left join teaching_directory d on d.teacher=p.id
+ left join lateral(select status,completion from teaching_bios where teacher=p.id order by id desc limit 1)b on true
  left join lateral(select sum(net) net,count(distinct student_id) students from teaching_report where teacher=p.id and ${dates})s on true
- where (${teacher}::int is null or p.id=${teacher}) and concat_ws(' ',p.email,p.name) ilike ${search} and (${status}='' or p.status=${status}) order by p.id desc ${limit}`,
+ where (${teacher}::int is null or p.id=${teacher}) and (case ${field(q.publication,20,false)}::text
+ when '' then true when 'live' then d.teacher is not null when 'private' then d.teacher is null when 'featured' then spt.featured
+ else coalesce(b.status,'none')=${field(q.publication,20,false)} end)
+ and concat_ws(' ',p.email,p.name) ilike ${search} and (${status}='' or p.status=${status}) order by p.id desc ${limit}`,
     };
   if (tab === "legacy")
     return {

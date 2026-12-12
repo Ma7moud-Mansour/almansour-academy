@@ -1,3 +1,5 @@
+import ProfilePanel from "@/app/teaching/profile-panel";
+import "@/app/teaching/portal.css";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getClient } from "@/db";
@@ -11,13 +13,14 @@ export default async function InstructorProfile({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ lang?: string }>;
+  searchParams: Promise<{ lang?: string; tab?:string; page?:string }>;
 }) {
   const admin = await requireControlAdmin(["super_admin"]);
   const raw = (await params).id;
   const id = Number(raw);
   if (!/^[1-9]\d{0,9}$/.test(raw) || id > 2147483647) notFound();
   const en = (await searchParams).lang === "en";
+  if((await searchParams).tab==="public") return <ProfilePanel actor={{admin:admin.id}} teacher={id} en={en} page={(await searchParams).page}/>;
   const lang = en ? "en" : "ar";
   const t = (ar: string, english: string) => (en ? english : ar);
   const href = (tab: string) =>
@@ -135,6 +138,7 @@ export default async function InstructorProfile({
         <Link href={`/control/teaching?tab=people&lang=${lang}`}>
           {t("→ كل المحاضرين", "← All instructors")}
         </Link>
+        <Link href={`?tab=public&lang=${lang}`}>{t("الملف الشخصي العام","Public Profile")}</Link>
         <Link href={`?lang=${en ? "ar" : "en"}`}>
           {en ? "العربية" : "English"}
         </Link>

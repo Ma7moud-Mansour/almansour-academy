@@ -1,3 +1,5 @@
+import ProfilePanel from "./profile-panel";
+import {statuses} from "./bio";
 import Link from "next/link";
 import { getClient } from "@/db";
 import { report, size } from "./reports";
@@ -79,6 +81,7 @@ const instructorGroups: TabGroup[] = [
     en: "Overview & Courses",
     tabs: [
       ["overview", "نظرة عامة", "Overview"],
+      ["public","الملف الشخصي العام","Public Profile"],
       ["courses", "الكورسات", "Courses"],
       ["requests", "الموافقات", "Approvals"],
       ["students", "الطلاب", "Students"],
@@ -223,6 +226,7 @@ const labels: Record<string, string> = {
   overhead: "على المنصة",
   loss: "عجز",
   active: "محاضرون نشطون",
+  publication: "الملف العام",
   teacher: "المحاضر",
   course: "الكورس",
   price: "السعر",
@@ -611,12 +615,13 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
     t = translate(l),
     groups = admin ? adminGroups : instructorGroups,
     tabs = groups.flatMap((g) => g.tabs);
+  if (!admin && q.tab==="public") return <ProfilePanel actor={actor} en={l==="en"} page={q.page}/>;
   const currentTabDef = tabs.find((x) => x[0] === q.tab) ?? tabs[0];
   const tab = currentTabDef[0];
   const activeGroup =
     groups.find((g) => g.tabs.some((x) => x[0] === tab)) ?? groups[0];
   const filters = Object.fromEntries(
-    ["teacher", "course", "period", "page", "search", "status", "lang"].map(
+    ["teacher", "course", "period", "page", "search", "status", "lang", "publication"].map(
       (k) => [k, typeof q[k] === "string" ? q[k] : ""],
     ),
   );
@@ -629,6 +634,7 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
       tab: key,
       page: "1",
       search: "",
+      publication: "",
       status: "",
       ...params,
     });
@@ -679,6 +685,14 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
   const columns = Object.keys(rows[0] || {});
   const edit = rows[0];
   const render = (key: string, r: Row) => {
+    if(key==="publication"){
+      const v=r[key] as {status:string;live:boolean;featured:boolean;priority:number;completion:number;updated?:Date};
+      return <Link href={`/control/teaching/${r.id}?tab=public&lang=${l}`}>
+        {statuses[v.status]?.[l==="en"?1:0]} · {v.completion}%<br/>
+        {v.live?t("منشور","Live"):t("خاص","Private")} {v.featured?"★":""} · #{v.priority}
+        {v.updated&&<><br/>{new Date(v.updated).toLocaleDateString(l==="ar"?"ar-EG":"en-GB")}</>}
+      </Link>;
+    }
     const value = display(key, r[key]);
     if (r[key] != null && (key === "course" || (key === "teacher" && admin)))
       return <Link href={href("sales", { [key]: value })}>{value}</Link>;
@@ -1308,6 +1322,14 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
           <form className="filters" action={path}>
             <input type="hidden" name="tab" value={tab} />
             <input type="hidden" name="lang" value={l} />
+            {tab==="people"&&<label>{t("الملف العام","Public profile")}
+              <select name="publication" defaultValue={filters.publication}>
+                <option value="">{t("الكل","All")}</option>
+                <option value="live">{t("منشور","Live")}</option>
+                <option value="private">{t("خاص","Private")}</option>
+                <option value="featured">{t("مميز","Featured")}</option>
+                {Object.entries(statuses).map(([v,label])=><option key={v} value={v}>{label[l==="ar"?0:1]}</option>)}
+              </select></label>}
             {admin &&
               input(
                 "teacher",

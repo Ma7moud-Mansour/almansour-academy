@@ -7,7 +7,13 @@ import BrandLogo from "./brand-logo";
 
 type Student = { fullName: string } | null;
 
-export default function SiteHeader({ student }: { student: Student }) {
+export default function SiteHeader({
+  student,
+  en = false,
+}: {
+  student: Student;
+  en?: boolean;
+}) {
   const [menu, setMenu] = useState(false);
   const pathname = usePathname();
   const isActive = (href: string) =>
@@ -17,7 +23,10 @@ export default function SiteHeader({ student }: { student: Student }) {
 
   return (
     <header className="nav-wrap">
-      <nav className="nav container" aria-label="التنقل الرئيسي">
+      <nav
+        className="nav container"
+        aria-label={en ? "Main navigation" : "التنقل الرئيسي"}
+      >
         <Link
           className="brand"
           href="/"
@@ -34,7 +43,7 @@ export default function SiteHeader({ student }: { student: Student }) {
             aria-current={isActive("/") ? "page" : undefined}
             onClick={() => setMenu(false)}
           >
-            الرئيسية
+            {en ? "Home" : "الرئيسية"}
           </Link>
           <Link
             href="/courses"
@@ -42,7 +51,15 @@ export default function SiteHeader({ student }: { student: Student }) {
             aria-current={isActive("/courses") ? "page" : undefined}
             onClick={() => setMenu(false)}
           >
-            الكورسات
+            {en ? "Courses" : "الكورسات"}
+          </Link>
+          <Link
+            href={en ? "/instructors?lang=en" : "/instructors"}
+            className={isActive("/instructors") ? "active" : undefined}
+            aria-current={isActive("/instructors") ? "page" : undefined}
+            onClick={() => setMenu(false)}
+          >
+            {en ? "Instructors" : "محاضرونا"}
           </Link>
           <Link
             href="/ambassadors"
@@ -50,16 +67,16 @@ export default function SiteHeader({ student }: { student: Student }) {
             aria-current={isActive("/ambassadors") ? "page" : undefined}
             onClick={() => setMenu(false)}
           >
-            سفراء المنصور
+            {en ? "Ambassadors" : "سفراء المنصور"}
           </Link>
           <Link href="/#method" onClick={() => setMenu(false)}>
-            نظام الدراسة
+            {en ? "How it works" : "نظام الدراسة"}
           </Link>
           <Link href="/#reviews" onClick={() => setMenu(false)}>
-            آراء الطلاب
+            {en ? "Reviews" : "آراء الطلاب"}
           </Link>
           <Link href="/#faq" onClick={() => setMenu(false)}>
-            الأسئلة الشائعة
+            {en ? "FAQ" : "الأسئلة الشائعة"}
           </Link>
 
           <div className="mobile-auth">
@@ -70,26 +87,28 @@ export default function SiteHeader({ student }: { student: Student }) {
                   className="mobile-cta"
                   onClick={() => setMenu(false)}
                 >
-                  كورساتي
+                  {en ? "My courses" : "كورساتي"}
                 </Link>
                 <Link href="/account" onClick={() => setMenu(false)}>
-                  حسابي
+                  {en ? "Account" : "حسابي"}
                 </Link>
                 <form action="/api/auth/signout" method="post">
-                  <button type="submit">تسجيل الخروج</button>
+                  <button type="submit">
+                    {en ? "Sign out" : "تسجيل الخروج"}
+                  </button>
                 </form>
               </>
             ) : (
               <>
                 <Link href="/signin" onClick={() => setMenu(false)}>
-                  تسجيل الدخول
+                  {en ? "Sign in" : "تسجيل الدخول"}
                 </Link>
                 <Link
                   href="/signup"
                   className="mobile-cta"
                   onClick={() => setMenu(false)}
                 >
-                  إنشاء حساب
+                  {en ? "Sign up" : "إنشاء حساب"}
                 </Link>
               </>
             )}
@@ -100,21 +119,23 @@ export default function SiteHeader({ student }: { student: Student }) {
           {student ? (
             <>
               <Link href="/dashboard" className="student-greeting">
-                أهلاً، {firstName(student.fullName)} · كورساتي
+                {en ? "Hello," : "أهلاً،"} {firstName(student.fullName)} ·{" "}
+                {en ? "My courses" : "كورساتي"}
               </Link>
               <form action="/api/auth/signout" method="post">
                 <button className="signin-link" type="submit">
-                  تسجيل الخروج
+                  {en ? "Sign out" : "تسجيل الخروج"}
                 </button>
               </form>
             </>
           ) : (
             <>
               <Link href="/signin" className="signin-link">
-                تسجيل الدخول
+                {en ? "Sign in" : "تسجيل الدخول"}
               </Link>
               <Link href="/signup" className="nav-cta">
-                إنشاء حساب <span aria-hidden="true">←</span>
+                {en ? "Sign up" : "إنشاء حساب"}{" "}
+                <span aria-hidden="true">←</span>
               </Link>
             </>
           )}
@@ -124,7 +145,15 @@ export default function SiteHeader({ student }: { student: Student }) {
           className="menu-btn"
           type="button"
           onClick={() => setMenu((value) => !value)}
-          aria-label={menu ? "إغلاق القائمة" : "فتح القائمة"}
+          aria-label={
+            en
+              ? menu
+                ? "Close menu"
+                : "Open menu"
+              : menu
+                ? "إغلاق القائمة"
+                : "فتح القائمة"
+          }
           aria-expanded={menu}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
