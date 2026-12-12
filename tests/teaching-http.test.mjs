@@ -1,3 +1,4 @@
+import { separate } from "../scripts/separate-instructors.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -151,10 +152,15 @@ test(
     assert.equal(data.emailed, true);
     assert.deepEqual(messages()[0].to, [invite.email]);
     const invitation = messages()[0];
-    assert.equal(invitation.subject, "دعوة للانضمام إلى فريق التدريس في أكاديمية المنصور");
+    assert.equal(
+      invitation.subject,
+      "دعوة للانضمام إلى فريق التدريس في أكاديمية المنصور",
+    );
     assert.ok(invitation.html.includes("/almansour-logo.webp"));
     assert.ok(invitation.html.includes(invite.name));
-    const links = [...invitation.html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+    const links = [...invitation.html.matchAll(/href="([^"]+)"/g)].map(
+      (match) => match[1],
+    );
     assert.equal(links.length, 2);
     assert.equal(links[0], links[1]);
     assert.ok(links[0].endsWith(data.invite));
@@ -583,14 +589,26 @@ test(
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(origin + "/control");
     await page.locator(".control-menu-button").click();
-    await page.locator('.control-navigation a[href="/control/ambassadors/applications"]').click();
+    await page
+      .locator(
+        '.control-navigation a[href="/control/ambassadors/applications"]',
+      )
+      .click();
     await page.locator(".recruit-admin-table").first().waitFor();
-    assert.equal(await page.locator(".recruit-admin > .campus-tabs a:visible").count(), 5);
-    assert.equal(await page.locator('.control-navigation [aria-current="page"]').count(), 1);
+    assert.equal(
+      await page.locator(".recruit-admin > .campus-tabs a:visible").count(),
+      5,
+    );
+    assert.equal(
+      await page.locator('.control-navigation [aria-current="page"]').count(),
+      1,
+    );
     for (const width of [320, 375, 930, 1366]) {
       await page.setViewportSize({ width, height: 800 });
       assert.ok(
-        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2),
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 2,
+        ),
         "Recruitment dashboard overflow at " + width,
       );
     }
@@ -703,10 +721,108 @@ test(
         await registration.locator(".teaching").waitFor();
         assert.equal(registration.url(), origin + "/instructor");
         const [row] =
-          await db`select p.status,p.digest,s.email_verified_at,s.id from teaching_profiles p join students s on s.id=p.student where p.email=${address}`;
+          await db`select p.status,p.digest,p.student,a.email_verified_at,p.id from teaching_profiles p join teaching_accounts a on a.teacher=p.account_id where p.email=${address}`;
         assert.equal(row.status, "active");
         assert.ok(row.email_verified_at);
         assert.equal(row.digest, null);
+        assert.equal(row.student, null);
+        assert.equal(
+          (await db`select id from students where email=${address}`).length,
+          0,
+        );
+        assert.equal(
+          (await fetchList("students?q=" + encodeURIComponent(address)))
+            .students.length,
+          0,
+        );
+        const cookies = await registration.context().cookies();
+        assert.ok(!cookies.some((c) => c.name === "student_session"));
+        const instructorCookie =
+          "instructor_session=" +
+          cookies.find((c) => c.name === "instructor_session").value;
+        const report = (cookie) =>
+          api({ action: "report", tab: "courses" }, cookie);
+        assert.equal((await report(instructorCookie)).status, 200);
+        assert.equal(
+          (await api({ action: "report", tab: "people" }, instructorCookie))
+            .status,
+          400,
+        );
+        assert.equal(
+          (
+            await registration.request
+              .get(origin + "/api/auth/me")
+              .then((r) => r.json())
+          ).student,
+          null,
+        );
+        await registration
+          .getByRole("button", { name: "تسجيل الخروج" })
+          .click();
+        await registration.waitForURL(origin + "/");
+        assert.equal((await report(instructorCookie)).status, 401);
+        await registration.goto(origin + "/signin?next=/instructor");
+        await registration.locator("[name=email]").fill(address);
+        await registration.locator("[name=password]").fill(pw);
+        await registration.locator("button[type=submit]").click();
+        await registration.locator(".teaching").waitFor();
+        assert.equal(registration.url(), origin + "/instructor");
+        const nextCookie =
+          "instructor_session=" +
+          (await registration.context().cookies()).find(
+            (c) => c.name === "instructor_session",
+          ).value;
+        await api(
+          { email: address, instructor: true },
+          "",
+          "/api/auth/request-password-reset",
+        );
+        const newPassword = randomUUID();
+        const reset = {
+          email: address,
+          instructor: true,
+          code: messages()
+            .at(-1)
+            .text.match(/\b[0-9]{6}\b/)[0],
+          password: newPassword,
+        };
+        assert.equal(
+          (await api(reset, "", "/api/auth/reset-password")).status,
+          200,
+        );
+        assert.equal(
+          (await api(reset, "", "/api/auth/reset-password")).status,
+          400,
+        );
+        assert.equal((await report(nextCookie)).status, 401);
+        const loginTeacher = (password) =>
+          api({ email: address, password }, "", "/api/auth/signin");
+        assert.equal((await loginTeacher(pw)).status, 401);
+        const signed = await loginTeacher(newPassword);
+        assert.equal(signed.status, 200);
+        const fresh = signed.headers
+          .getSetCookie()
+          .find((c) => c.startsWith("instructor_session="))
+          .split(";")[0];
+        assert.equal((await report(fresh)).status, 200);
+        for (const status of ["suspended", "active"]) {
+          assert.equal(
+            (
+              await api(
+                {
+                  context: "admin",
+                  action: "status",
+                  id: row.id,
+                  status,
+                  reason: "test",
+                },
+                owner,
+              )
+            ).status,
+            200,
+          );
+          assert.equal((await report(fresh)).status, 401);
+        }
         const endpoint = "/api/teaching/invitation";
         assert.equal(
           (
@@ -738,6 +854,64 @@ test(
           200,
         );
         await registration.close();
+      },
+    );
+    await t.test(
+      "only selected invitation-created accounts move, and linked students are preserved",
+      async () => {
+        const makeLegacy = async (n) => {
+          const address = "legacy" + n + "@example.test";
+          await api({ ...invite, email: address }, owner);
+          return db.begin(async (tx) => {
+            const [s] =
+              await tx`insert into students(full_name,email,phone,study_year,faculty,university,password_hash,password_salt,email_verified_at)
+             values('Teacher',${address},${"0120034567" + n},1,'Engineering','Test',${studentHash.toString("base64url")},${salt.toString("base64url")},now()) returning id`;
+            const [p] =
+              await tx`update teaching_profiles set student=${s.id},status='active',accepted=now(),digest=null,expires=null where email=${address} returning id`;
+            await tx`insert into teaching_audit(actor,action,entity,detail) values(${"student:" + s.id},'accept',${String(p.id)},'{}')`;
+            return p.id + ":" + s.id;
+          });
+        };
+        const pairs = [await makeLegacy(1), await makeLegacy(2)];
+        assert.equal(await separate(db, pairs), 2);
+        const blocked = await makeLegacy(3);
+        await db`insert into campus_profiles(student_id,university,code) values(${Number(blocked.split(":")[1])},'Test','EMQA099')`;
+        await assert.rejects(
+          separate(db, [pairs[0], blocked], true),
+          /Student activity/,
+        );
+        await assert.rejects(separate(db, ["1:1"], true), /Not a verified/);
+        assert.equal(await separate(db, pairs, true), 2);
+        assert.equal(
+          (
+            await db`select 1 from students where email in ('legacy1@example.test','legacy2@example.test')`
+          ).length,
+          0,
+        );
+        assert.equal(
+          (
+            await db`select 1 from students where email in ('legacy3@example.test','test@example.test')`
+          ).length,
+          2,
+        );
+        assert.equal(
+          (
+            await db`select 1 from teaching_accounts where previous_student_id is not null`
+          ).length,
+          2,
+        );
+        const moved = await api(
+          {
+            email: "legacy1@example.test",
+            password: studentPassword,
+            instructor: true,
+          },
+          "",
+          "/api/auth/signin",
+        );
+        assert.equal(moved.status, 200);
+        assert.equal((await moved.json()).instructor, true);
+        await assert.rejects(separate(db, pairs, true), /Not a verified/);
       },
     );
   },

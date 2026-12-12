@@ -46,6 +46,7 @@ export async function POST(request: Request) {
       }),
     );
 
+    (await cookies()).delete("instructor_session");
     (await cookies()).set("student_session", result.sessionToken, {
       httpOnly: true,
       sameSite: "lax",

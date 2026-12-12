@@ -1,5 +1,6 @@
 import { and, eq, isNotNull } from "drizzle-orm";
-import { getDb } from "../../../../db";
+import { instructorLogin } from "@/app/teaching/session";
+import { getDb, getClient } from "../../../../db";
 import { studentSessions, students } from "../../../../db/schema";
 import { hashPassword, hashToken, randomToken, verifyPasswordOrDummy } from "../../../student-auth";
 import { NextResponse } from "next/server";
@@ -18,6 +19,12 @@ export async function POST(request: Request) {
     if (!email || email.length>255 || !password || password.length > 256) return Response.json({ error: "أدخل بريدًا وكلمة مرور صحيحين" }, { status: 400 });
     const db = getDb();
     const [student] = await db.select().from(students).where(eq(students.email, email)).limit(1);
+    if (!student || body.instructor === true) {
+      const login = await instructorLogin(email, password, rememberMe);
+      if (login) return login;
+      if (!student || !(await getClient()`select 1 from teaching_profiles where student=${student.id} and status='active'`).length)
+        return Response.json({error:"البريد الإلكتروني أو كلمة المرور غير صحيحة"},{status:401});
+    }
     const passwordCheck = await verifyPasswordOrDummy(password, student);
     if (!student || !student.active || !passwordCheck.valid) {
       return Response.json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" }, { status: 401 });
@@ -50,6 +57,7 @@ export async function POST(request: Request) {
       httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production",
       path: "/", ...(rememberMe ? { maxAge } : {}),
     });
+    response.cookies.delete("instructor_session");
     return response;
   } catch (cause) {
     console.error("Student signin failed", cause);

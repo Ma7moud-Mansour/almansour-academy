@@ -1,5 +1,6 @@
 import { getClient } from "@/db";
 import { getAdmin } from "@/app/admin-auth";
+import { currentInstructor } from "@/app/teaching/session";
 import { getStudent } from "@/app/student-session";
 import { readBody, failure } from "@/app/campus/http";
 import { enforceAccountLimit, enforceRateLimit } from "@/app/rate-limit";
@@ -25,9 +26,13 @@ export async function POST(request: Request) {
         return new Response(null, { status: 403 });
       actor = { admin: admin.id };
     } else {
-      const s = await getStudent();
-      if (!s) return new Response(null, { status: 401 });
-      actor = { student: s.id };
+      const instructor = await currentInstructor();
+      if (instructor) actor = { instructor: instructor.id };
+      else {
+        const s = await getStudent();
+        if (!s) return new Response(null, { status: 401 });
+        actor = { student: s.id };
+      }
     }
     const limit = enforceRateLimit(
       request,

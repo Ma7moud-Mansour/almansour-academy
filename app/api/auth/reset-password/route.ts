@@ -1,5 +1,6 @@
 import { and, eq, gt, lt } from "drizzle-orm";
-import { getDb } from "../../../../db";
+import { resetInstructorPassword } from "@/app/teaching/session";
+import { getDb, getClient } from "../../../../db";
 import { studentPasswordResets, studentSessions, students } from "../../../../db/schema";
 import { hashPassword, secureTokenEquals } from "../../../student-auth";
 import { hashVerificationCode } from "../../../verification-email";
@@ -19,6 +20,12 @@ export async function POST(request: Request) {
     if (password.length < 10 || password.length > 256) return error("كلمة المرور الجديدة يجب أن تكون من 10 إلى 256 حرفًا", 400);
 
     const db = getDb();
+    if ((body.instructor === true || !(await getClient()`select 1 from students where email=${email}`).length)
+        && (await getClient()`select 1 from teaching_profiles where email=${email} and account_id is not null`).length) {
+      return await resetInstructorPassword(email,code,password)
+        ? Response.json({message:"تم تغيير كلمة المرور بنجاح"})
+        : error("الكود غير صحيح أو انتهت صلاحيته. اطلب كودًا جديدًا",400);
+    }
     const [reset] = await db.select({
       id: studentPasswordResets.id, studentId: studentPasswordResets.studentId,
       codeHash: studentPasswordResets.codeHash, attempts: studentPasswordResets.attempts,

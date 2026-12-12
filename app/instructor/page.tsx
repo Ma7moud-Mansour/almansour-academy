@@ -1,3 +1,4 @@
+import { currentInstructor } from "../teaching/session";
 import InvitationGate from "./invitation";
 import Link from "next/link";
 import { getStudent } from "../student-session";
@@ -8,10 +9,25 @@ export default async function Page({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const student = await getStudent();
+  const instructor = await currentInstructor();
+  const student = instructor ? null : await getStudent();
   return (
     <InvitationGate>
-      {student ? (
+      {instructor ? (
+        <main className="campus-main">
+          <header className="campus-actions" dir="rtl">
+            <Link href="/">أكاديمية المنصور</Link>
+            <strong>{instructor.name}</strong>
+            <form method="post" action="/api/auth/signout">
+              <button className="campus-btn">تسجيل الخروج</button>
+            </form>
+          </header>
+          <Portal
+            actor={{ instructor: instructor.id }}
+            q={await searchParams}
+          />
+        </main>
+      ) : student ? (
         <>
           <StudentHeader student={student} />
           <main className="campus-main">

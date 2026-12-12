@@ -134,6 +134,7 @@
       "when": 1797120000001,
       "tag": "0018_instructor_onboarding",
       "breakpoints": true
-    }
+    },
+    {"idx":19,"version":"7","when":1797120000002,"tag":"0019_instructor_accounts","breakpoints":true}
   ]
 }

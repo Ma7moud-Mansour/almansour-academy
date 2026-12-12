@@ -5,8 +5,9 @@ import { accounting } from "./finance.ts";
 
 type Body = Record<string, unknown>;
 export type Actor =
-  | { admin: number; student?: never }
-  | { student: number; admin?: never };
+  | { admin: number; student?: never; instructor?: never }
+  | { student: number; admin?: never; instructor?: never }
+  | { instructor: number; admin?: never; student?: never };
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const percent = (v: unknown) => integer(money(v), 0, 10000);
 export async function audit(
@@ -16,11 +17,12 @@ export async function audit(
   entity: string,
   detail: unknown,
 ) {
-  await tx`insert into teaching_audit(actor,action,entity,detail) values(${a.admin ? "admin:" + a.admin : "student:" + a.student},${action},${entity},${tx.json(JSON.parse(JSON.stringify(detail)))})`;
+  await tx`insert into teaching_audit(actor,action,entity,detail) values(${a.admin ? "admin:" + a.admin : a.instructor ? "instructor:" + a.instructor : "student:" + a.student},${action},${entity},${tx.json(JSON.parse(JSON.stringify(detail)))})`;
 }
-export async function profile(tx: Tx, student: number) {
+export async function profile(tx: Tx, actor: Actor) {
+  const identity = actor.instructor ? tx`account_id=${integer(actor.instructor)}` : tx`student=${integer(actor.student)}`;
   const [p] =
-    await tx`select id,name,bio,can_edit,status,destination,agreement,accepted from teaching_profiles where student=${student} and status='active' for share`;
+    await tx`select id,name,bio,can_edit,status,destination,agreement,accepted from teaching_profiles where ${identity} and status='active' for share`;
   requireValue(p, "عضوية التدريس غير نشطة");
   return p;
 }
@@ -63,11 +65,11 @@ function invitationResult(row: Record<string, unknown>, token: string) {
     expiresAt: (row.expires as Date).toISOString(),
   };
 }
-export async function acceptInvitation(tx: Tx, student: number, b: Body) {
+export async function acceptInvitation(tx: Tx, student: number | null, b: Body) {
   const [row] =
     await tx`select p.id,t.id terms,t.notice,t.rate,t.shared,t.budget,t.referral from teaching_profiles p
  join lateral (select * from teaching_terms where teacher=p.id order by starts desc limit 1)t on true
- join students s on s.email=p.email and s.id=${student} and s.active and s.email_verified_at is not null
+ ${student === null ? tx`join teaching_accounts a on a.teacher=p.id` : tx`join students s on s.email=p.email and s.id=${student} and s.active and s.email_verified_at is not null`}
  where status='invited' and digest=${digest(field(b.token, 64))} and expires>clock_timestamp() for update of p`;
   requireValue(row, "الدعوة غير صالحة أو لا تخص هذا الحساب");
   if (b.action === "inspect") return { offer: row };
@@ -75,8 +77,8 @@ export async function acceptInvitation(tx: Tx, student: number, b: Body) {
     row.terms === integer(b.terms) && b.agree === "yes",
     "Review current terms",
   );
-  await tx`update teaching_profiles set student=${student},status='active',accepted=now(),digest=null,expires=null,agreement=${String(row.terms)},name=${field(b.name, 160)} where id=${row.id}`;
-  await audit(tx, { student }, "accept", String(row.id), { terms: row.terms });
+  await tx`update teaching_profiles set student=${student},account_id=${student === null ? row.id : null},status='active',accepted=now(),digest=null,expires=null,agreement=${String(row.terms)},name=${field(b.name, 160)} where id=${row.id}`;
+  await audit(tx, student === null ? { instructor: row.id } : { student }, "accept", String(row.id), { terms: row.terms });
   return {};
 }
 const url = (v: unknown) => {
@@ -314,6 +316,8 @@ export async function run(tx: Tx, a: Actor, b: Body) {
         );
         await tx`update teaching_profiles set status=${status},digest=null where id=${id}`;
         if (status !== "active") {
+          await tx`delete from teaching_sessions where teacher=${id}`;
+          await tx`delete from teaching_password_resets where teacher=${id}`;
           await tx`select set_config('teaching.review','approved',true)`;
           await tx`update courses set published=false where id in (select course from teaching_courses where teacher=${id})`;
           await tx`update teaching_courses set selling=false,version=case when version=0 then 0 else version+1 end where teacher=${id}`;
@@ -366,10 +370,9 @@ export async function run(tx: Tx, a: Actor, b: Body) {
       };
     }
   } else {
-    const student = integer(a.student);
     if (action === "accept" || action === "inspect")
-      return acceptInvitation(tx, student, b);
-    const p = await profile(tx, student);
+      return acceptInvitation(tx, integer(a.student), b);
+    const p = await profile(tx, a);
     if (action === "profile") {
       const [updated] =
         await tx`update teaching_profiles set name=${field(b.name, 160)},bio=${field(b.bio, 600, false)},destination=${field(b.destination, 4)} where id=${p.id} returning id`;

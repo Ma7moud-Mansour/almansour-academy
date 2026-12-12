@@ -10,9 +10,10 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
   const signup = mode === "signup";
   const router = useRouter();
   const next = useSearchParams().get("next");
+  const instructor = !signup && next === "/instructor";
   const returnTo =
     next &&
-    /^\/(?:ambassadors(?:\/apply)?|ambassador\/dashboard|courses\/[^/?#]+(?:\/checkout)?|learn\/[^/?#]+(?:\/lessons\/[^/?#]+)?)(?:\?[^#]*)?$/.test(
+    /^\/(?:instructor|ambassadors(?:\/apply)?|ambassador\/dashboard|courses\/[^/?#]+(?:\/checkout)?|learn\/[^/?#]+(?:\/lessons\/[^/?#]+)?)(?:\?[^#]*)?$/.test(
       next,
     ) &&
     !next.includes("\\")
@@ -46,13 +47,14 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(values),
+          body: JSON.stringify({ ...values, instructor }),
         },
       );
       const data = (await response.json()) as {
         message?: string;
         error?: string;
         email?: string;
+        instructor?: boolean;
         verificationRequired?: boolean;
       };
       if (!response.ok) throw new Error(data.error || "تعذر تنفيذ الطلب");
@@ -60,7 +62,7 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
       if (signup && data.verificationRequired && data.email)
         setVerificationEmail(data.email);
       if (!signup) {
-        router.replace(returnTo || "/");
+        router.replace(data.instructor ? "/instructor" : returnTo || "/");
         router.refresh();
       }
     } catch (cause) {
@@ -130,7 +132,7 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
       const response = await fetch("/api/auth/request-password-reset", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, instructor }),
       });
       const data = (await response.json()) as {
         message?: string;
@@ -163,6 +165,7 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: resetEmail,
+          instructor,
           code: values.code,
           password: values.password,
         }),
@@ -186,7 +189,11 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
   return (
     <main className="auth-page" dir="rtl">
       <section className="auth-visual">
-        <Link href="/" className="auth-brand" aria-label="منصة المنصور — الرئيسية">
+        <Link
+          href="/"
+          className="auth-brand"
+          aria-label="منصة المنصور — الرئيسية"
+        >
           <BrandLogo subtitle="أكاديمية البرمجة" />
         </Link>
         <div className="auth-copy">
@@ -207,9 +214,11 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
             )}
           </h1>
           <p>
-            {signup
-              ? "اعمل حسابك وابدأ تتعلم البرمجة والذكاء الاصطناعي بخطة واضحة ومتابعة مستمرة."
-              : "سجّل دخولك وارجع لدروسك، تدريباتك، وكل اللي وصلتله."}
+            {instructor
+              ? "سجّل الدخول لإدارة دوراتك ومتابعة مستحقاتك."
+              : signup
+                ? "اعمل حسابك وابدأ تتعلم البرمجة والذكاء الاصطناعي بخطة واضحة ومتابعة مستمرة."
+                : "سجّل دخولك وارجع لدروسك، تدريباتك، وكل اللي وصلتله."}
           </p>
         </div>
         <div className="auth-code">
@@ -219,14 +228,16 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
             <i />
           </div>
           <pre>
-            <b>student</b> = {`{\n`}  <span>&quot;goal&quot;</span>:{" "}
-            <em>&quot;مبرمج&quot;</em>,{`\n`}  <span>&quot;status&quot;</span>:{" "}
-            <em>&quot;جاهز يبدأ&quot;</em>
+            <b>{instructor ? "instructor" : "student"}</b> = {`{\n`}{" "}
+            <span>&quot;goal&quot;</span>: <em>&quot;مبرمج&quot;</em>,{`\n`}{" "}
+            <span>&quot;status&quot;</span>: <em>&quot;جاهز يبدأ&quot;</em>
             {`\n`}
             {`}`}
           </pre>
         </div>
-        <div className="auth-quote">“كل expert كان في يوم من الأيام مبتدئ.”</div>
+        <div className="auth-quote">
+          “كل expert كان في يوم من الأيام مبتدئ.”
+        </div>
       </section>
 
       <section className="auth-form-side">
@@ -247,7 +258,9 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
                 ? "يلا نبدأ!"
                 : resetStep
                   ? "غيّر كلمة المرور"
-                  : "نورت المنصة"}
+                  : instructor
+                    ? "مساحة المحاضر"
+                    : "نورت المنصة"}
             </h2>
             <p>
               {signup
@@ -616,17 +629,23 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
             </form>
           )}
 
-          <div className="auth-switch">
-            {signup ? "عندك حساب بالفعل؟" : "لسه معندكش حساب؟"}{" "}
-            <Link
-              href={
-                (signup ? "/signin" : "/signup") +
-                (nextQuery ? "?" + nextQuery : "")
-              }
-            >
-              {signup ? "سجّل دخول" : "اعمل حساب جديد"}
-            </Link>
-          </div>
+          {instructor ? (
+            <div className="auth-switch">
+              أول مرة؟ افتح رابط الدعوة المرسل لبريدك.
+            </div>
+          ) : (
+            <div className="auth-switch">
+              {signup ? "عندك حساب بالفعل؟" : "لسه معندكش حساب؟"}{" "}
+              <Link
+                href={
+                  (signup ? "/signin" : "/signup") +
+                  (nextQuery ? "?" + nextQuery : "")
+                }
+              >
+                {signup ? "سجّل دخول" : "اعمل حساب جديد"}
+              </Link>
+            </div>
+          )}
           <p className="terms">
             بالمتابعة أنت موافق على <Link href="/terms">شروط الاستخدام</Link> و
             <Link href="/privacy">سياسة الخصوصية</Link>.

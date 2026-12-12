@@ -77,7 +77,8 @@ export async function POST(request: Request) {
         { headers },
       );
     }
-    if (body.agree !== true) return fail("لازم توافق على اتفاق التدريس قبل المتابعة.");
+    if (body.agree !== true)
+      return fail("لازم توافق على اتفاق التدريس قبل المتابعة.");
     if (body.terms !== offer.terms || body.existing !== Boolean(account))
       return fail("راجع الاتفاق وبيانات الحساب بعد تحديث الصفحة.", 409);
     const name = cleanStudentText(body.name);
@@ -102,7 +103,8 @@ export async function POST(request: Request) {
         university.length > 180
       )
         return fail("اكتب جهة العمل والتخصص.");
-      const [used] = await db`select 1 from students where phone=${phone}`;
+      const [used] =
+        await db`select 1 from teaching_accounts where phone=${phone}`;
       if (used)
         return fail("رقم الموبايل مرتبط بحساب تاني. راجع الإدارة.", 409);
     } else if (
@@ -172,7 +174,7 @@ export async function POST(request: Request) {
         await tx`update teaching_invite_codes set attempts=attempts+1 where teacher=${offer.id}`;
         return fail("الكود غير صحيح. راجع آخر رسالة وصلتك.");
       }
-      let student: number;
+      let student: number | null = null;
       if (account) {
         const [current] =
           await tx`select id from students where id=${account.id} and email=${offer.email}
@@ -184,11 +186,8 @@ export async function POST(request: Request) {
         student = current.id;
       } else {
         const { hash, salt } = await hashPassword(password);
-        // Shared accounts require a valid initial study year, even for instructors.
-        const [created] =
-          await tx`insert into students(full_name,email,phone,study_year,faculty,university,password_hash,password_salt,email_verified_at)
-          values(${name},${offer.email},${phone},1,${faculty},${university},${hash},${salt},now()) returning id`;
-        student = created.id;
+        await tx`insert into teaching_accounts(teacher,phone,faculty,university,password_hash,password_salt)
+          values(${offer.id},${phone},${faculty},${university},${hash},${salt})`;
       }
       await acceptInvitation(tx, student, {
         action: "accept",
@@ -198,19 +197,27 @@ export async function POST(request: Request) {
         name,
       });
       await tx`delete from teaching_invite_codes where teacher=${offer.id}`;
-      await tx`insert into student_sessions(student_id,token_hash,expires_at,ip_address,user_agent)
+      if (!account) {
+        await tx`insert into teaching_sessions(teacher,token_hash,expires_at) values(${offer.id},${sessionHash},now()+interval '12 hours')`;
+      } else
+        await tx`insert into student_sessions(student_id,token_hash,expires_at,ip_address,user_agent)
         values(${student},${sessionHash},now()+interval '12 hours',${clientIp(request).slice(0, 64)},${request.headers.get("user-agent")?.slice(0, 1000) ?? null})`;
       return null;
     });
     if (result) return result;
     const response = NextResponse.json({ ok: true }, { headers });
-    response.cookies.set("student_session", session, {
-      path: "/",
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge,
-    });
+    response.cookies.delete(account ? "instructor_session" : "student_session");
+    response.cookies.set(
+      account ? "student_session" : "instructor_session",
+      session,
+      {
+        path: "/",
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge,
+      },
+    );
     return response;
   } catch (err) {
     if (err instanceof ProgramError) return fail(err.message);

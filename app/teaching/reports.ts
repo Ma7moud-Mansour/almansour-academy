@@ -6,7 +6,7 @@ import { split, type Sale } from "./money.ts";
 export const size = 25;
 export async function report(tx: Tx, a: Actor, q: Record<string, unknown>) {
   const admin = !!a.admin;
-  const me = admin ? null : await profile(tx, integer(a.student));
+  const me = admin ? null : await profile(tx, a);
   const teacher: number | null = me
     ? me.id
     : q.teacher

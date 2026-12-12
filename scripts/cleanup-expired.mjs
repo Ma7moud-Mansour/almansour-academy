@@ -13,6 +13,8 @@ try {
     const studentSessions = await sql`delete from student_sessions where expires_at < now()`;
     const passwordResets = await sql`delete from student_password_resets where expires_at < now()`;
     const pendingRegistrations = await sql`delete from pending_student_registrations where verification_expires_at < now()`;
+    await sql`delete from teaching_sessions where expires_at < now()`;
+    await sql`delete from teaching_password_resets where expires_at < now()`;
     const inviteCodes = await sql`delete from teaching_invite_codes where expires_at < now()`;
     return { inviteCodes: inviteCodes.count, adminSessions: adminSessions.count, studentSessions: studentSessions.count, passwordResets: passwordResets.count, pendingRegistrations: pendingRegistrations.count };
   });

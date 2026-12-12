@@ -665,6 +665,7 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
         <section className="campus-admin campus-panel">
           <h1>مساحة المحاضر</h1>
           <p>افتح رابط الدعوة المرسل إلى بريدك الإلكتروني لتفعيل حساب المحاضر.</p>
+          <Link href="/signin?next=/instructor">تسجيل الدخول بحساب محاضر آخر</Link>
         </section>
       );
     return (
