@@ -892,101 +892,496 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
         </div>
       </nav>
 
-      {/* KPI Summary First — Immediate Clarity */}
-      {data.summary && (
-        <Metrics
-          items={Object.entries(data.summary).map(([k, v]) => [
-            title(k),
-            display(k, k === "estimate" ? v : (v ?? 0)),
-          ])}
-        />
-      )}
+      {/* Executive Summary + Collapsible Domain Clusters (Progressive Disclosure) */}
+      {data.summary &&
+        (() => {
+          const s = data.summary as Record<string, unknown>;
+          const entries = Object.entries(s);
+          const num = (k: string) => Number(s[k] ?? 0);
+          const fmt = (k: string) =>
+            display(k, k === "estimate" ? s[k] : (s[k] ?? 0));
 
-      {/* Clean Filter Card */}
-      <section className="teaching-filter-card" aria-label={t("تصفية البيانات", "Filters")}>
-        <div className="teaching-filter-head">
-          <strong>{t("البحث والتصفية", "Search & Filters")}</strong>
-          {activeFilterChips.length > 0 && (
-            <div className="teaching-active-chips">
-              {activeFilterChips.map((chip) => (
-                <span key={chip} className="teaching-chip">
-                  {chip}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+          if (entries.length <= 6) {
+            return (
+              <Metrics
+                items={entries.map(([k, v]) => [
+                  title(k),
+                  display(k, k === "estimate" ? v : (v ?? 0)),
+                ])}
+              />
+            );
+          }
 
-        <form className="filters" action={path}>
-          <input type="hidden" name="tab" value={tab} />
-          <input type="hidden" name="lang" value={l} />
-          {admin &&
-            input(
-              "teacher",
-              t("رقم المحاضر", "Instructor ID"),
-              filters.teacher,
+          const alertKeys = new Set(["missing", "pending", "loss"]);
+          const clusters: {
+            id: string;
+            ar: string;
+            en: string;
+            keys: string[];
+            preview: [string, string][];
+            links: [string, string, string][];
+            icon: "sales" | "costs" | "wallet" | "ops";
+          }[] = [
+            {
+              id: "sales",
+              ar: "المبيعات والتحصيل والخصومات",
+              en: "Sales, collections & discounts",
+              keys: [
+                "gross",
+                "discount",
+                "due",
+                "refunded",
+                "net",
+                "orders",
+                "students",
+                "uses",
+              ],
+              preview: [
+                [title("due"), fmt("due")],
+                [title("orders"), fmt("orders")],
+              ],
+              links: [
+                ["sales", "جدول المبيعات", "Sales table"],
+                ["cash", "حركة التحصيل", "Cash movements"],
+                ["promos", "الخصومات", "Promos"],
+              ],
+              icon: "sales",
+            },
+            {
+              id: "costs",
+              ar: "التكاليف والعمولات والرسوم",
+              en: "Costs, fees & commissions",
+              keys: [
+                "commission",
+                "fees",
+                "missing",
+                "ambassador",
+                "costs",
+                "expenses",
+                "overhead",
+                "loss",
+                "profit",
+              ],
+              preview: [
+                [title("commission"), fmt("commission")],
+                [title("expenses"), fmt("expenses")],
+              ],
+              links: admin
+                ? [
+                    ["fees", "رسوم الدفع", "Fees"],
+                    ["expenses", "المصروفات", "Expenses"],
+                    ["closing", "الإقفال الشهري", "Settlement"],
+                  ]
+                : [["attribution", "أداء الأكواد", "Attribution"]],
+              icon: "costs",
+            },
+            {
+              id: "wallet",
+              ar: "المحافظ والمستحقات والتحويلات",
+              en: "Wallets, earnings & payouts",
+              keys: [
+                "earnings",
+                "estimate",
+                "finalized",
+                "paid",
+                "reserved",
+                "balance",
+              ],
+              preview: [
+                [title("finalized"), fmt("finalized")],
+                [title("balance"), fmt("balance")],
+              ],
+              links: [
+                ["wallet", "المحفظة", "Wallet"],
+                ["payouts", "التحويلات", "Payouts"],
+                ["lines", "المستحقات", "Statements"],
+              ],
+              icon: "wallet",
+            },
+            {
+              id: "ops",
+              ar: "المحاضرون والكورسات والموافقات",
+              en: "Instructors, catalog & approvals",
+              keys: ["active", "published", "pending"],
+              preview: [
+                [
+                  Object.hasOwn(s, "active")
+                    ? title("active")
+                    : title("published"),
+                  Object.hasOwn(s, "active") ? fmt("active") : fmt("published"),
+                ],
+                [title("pending"), fmt("pending")],
+              ],
+              links: admin
+                ? [
+                    ["people", "المحاضرون", "Instructors"],
+                    ["requests", "الموافقات", "Approvals"],
+                    ["courses", "الكورسات", "Courses"],
+                  ]
+                : [
+                    ["courses", "الكورسات", "Courses"],
+                    ["requests", "الموافقات", "Approvals"],
+                  ],
+              icon: "ops",
+            },
+          ];
+
+          const covered = new Set(clusters.flatMap((c) => c.keys));
+          const extraKeys = Object.keys(s).filter((k) => !covered.has(k));
+          if (extraKeys.length > 0) {
+            clusters.push({
+              id: "other",
+              ar: "مؤشرات إضافية",
+              en: "Additional metrics",
+              keys: extraKeys,
+              preview: [[title(extraKeys[0]), fmt(extraKeys[0])]],
+              links: [],
+              icon: "ops",
+            });
+          }
+
+          const clusterIcon = (kind: "sales" | "costs" | "wallet" | "ops") => {
+            if (kind === "sales")
+              return (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 3v18h18" />
+                  <path d="m7 15 4-4 3 3 6-7" />
+                </svg>
+              );
+            if (kind === "costs")
+              return (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v10M15 9.5c0-1.1-1.3-2-3-2s-3 .9-3 2 1.3 2 3 2 3 .9 3 2-1.3 2-3 2-3-.9-3-2" />
+                </svg>
+              );
+            if (kind === "wallet")
+              return (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="2" y="5" width="20" height="14" rx="2" />
+                  <path d="M16 12h4" />
+                </svg>
+              );
+            return (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            );
+          };
+
+          const hasAlerts = num("pending") > 0 || num("missing") > 0;
+
+          return (
+            <>
+              {/* 4 High-Signal Executive Cards */}
+              <div
+                className="teaching-exec-grid"
+                aria-label={t("الملخص التنفيذي", "Executive summary")}
+              >
+                <article className="teaching-exec-card">
+                  <div className="teaching-exec-top">
+                    <span>{t("صافي التحصيل", "Net collections")}</span>
+                    <span className="teaching-exec-icon">
+                      {clusterIcon("sales")}
+                    </span>
+                  </div>
+                  <div className="teaching-exec-value">{fmt("net")}</div>
+                  <div className="teaching-exec-meta">
+                    <span>
+                      {fmt("orders")} {t("طلب", "orders")}
+                    </span>
+                    <span>·</span>
+                    <span>
+                      {fmt("students")} {t("طالب", "students")}
+                    </span>
+                  </div>
+                </article>
+
+                <article className="teaching-exec-card is-amber">
+                  <div className="teaching-exec-top">
+                    <span>
+                      {admin
+                        ? t("ربح المنصة قبل الضريبة", "Platform profit")
+                        : t("أرباح المحاضر", "Instructor earnings")}
+                    </span>
+                    <span className="teaching-exec-icon">
+                      {clusterIcon("costs")}
+                    </span>
+                  </div>
+                  <div className="teaching-exec-value">
+                    {admin ? fmt("profit") : fmt("earnings")}
+                  </div>
+                  <div className="teaching-exec-meta">
+                    <span>
+                      {admin
+                        ? `${title("commission")}: ${fmt("commission")}`
+                        : `${title("estimate")}: ${fmt("estimate")}`}
+                    </span>
+                  </div>
+                </article>
+
+                <article className="teaching-exec-card is-green">
+                  <div className="teaching-exec-top">
+                    <span>
+                      {admin
+                        ? t("المستحق النهائي للمحاضرين", "Finalized payables")
+                        : t("الرصيد بعد الحجز", "Available balance")}
+                    </span>
+                    <span className="teaching-exec-icon">
+                      {clusterIcon("wallet")}
+                    </span>
+                  </div>
+                  <div className="teaching-exec-value">
+                    {admin ? fmt("finalized") : fmt("balance")}
+                  </div>
+                  <div className="teaching-exec-meta">
+                    <span>
+                      {title("paid")}: {fmt("paid")}
+                    </span>
+                    <span>·</span>
+                    <span>
+                      {title("reserved")}: {fmt("reserved")}
+                    </span>
+                  </div>
+                </article>
+
+                <article className="teaching-exec-card is-slate">
+                  <div className="teaching-exec-top">
+                    <span>
+                      {Object.hasOwn(s, "active")
+                        ? t("المحاضرون النشطون", "Active instructors")
+                        : t("الكورسات المتاحة للبيع", "Published courses")}
+                    </span>
+                    <span className="teaching-exec-icon">
+                      {clusterIcon("ops")}
+                    </span>
+                  </div>
+                  <div className="teaching-exec-value">
+                    {Object.hasOwn(s, "active")
+                      ? fmt("active")
+                      : fmt("published")}
+                  </div>
+                  <div className="teaching-exec-meta">
+                    {hasAlerts ? (
+                      <>
+                        {num("pending") > 0 && (
+                          <span className="teaching-badge is-warn">
+                            {fmt("pending")} {t("قيد المراجعة", "pending")}
+                          </span>
+                        )}
+                        {num("missing") > 0 && (
+                          <span className="teaching-badge is-warn">
+                            {fmt("missing")}{" "}
+                            {t("رسوم غير موثقة", "unverified fees")}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="teaching-badge is-good">
+                        {t("لا توجد مراجعات معلقة", "All checks clear")}
+                      </span>
+                    )}
+                  </div>
+                </article>
+              </div>
+
+              {/* 4 Organized Collapsible Metric Blocks */}
+              <section
+                aria-label={t(
+                  "تفاصيل المؤشرات حسب القسم",
+                  "Detailed metric groups",
+                )}
+              >
+                <div className="teaching-clusters-head">
+                  <h2>
+                    {t(
+                      "التفاصيل المالية والتشغيلية (مقسّمة حسب القسم)",
+                      "Detailed breakdown by category",
+                    )}
+                  </h2>
+                  <small>
+                    {t(
+                      "اضغط على أي قسم لعرض أرقامه التفصيلية",
+                      "Expand any section to view its detailed breakdown",
+                    )}
+                  </small>
+                </div>
+
+                <div className="teaching-clusters">
+                  {clusters.map((cluster) => {
+                    const presentKeys = cluster.keys.filter((k) =>
+                      Object.hasOwn(s, k),
+                    );
+                    if (!presentKeys.length) return null;
+                    return (
+                      <details key={cluster.id} className="teaching-cluster">
+                        <summary>
+                          <span className="teaching-cluster-icon">
+                            {clusterIcon(cluster.icon)}
+                          </span>
+                          <div className="teaching-cluster-title">
+                            <strong>{t(cluster.ar, cluster.en)}</strong>
+                            <div className="teaching-cluster-preview">
+                              {cluster.preview.map(([labelText, valText]) => (
+                                <span key={labelText}>
+                                  {labelText}: <b>{valText}</b>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                          <span className="teaching-cluster-chevron">
+                            {presentKeys.length} {t("مؤشرات", "items")}
+                          </span>
+                        </summary>
+
+                        <div className="teaching-cluster-body">
+                          <dl className="teaching-ledger-grid">
+                            {presentKeys.map((k) => {
+                              const isAlert = alertKeys.has(k) && num(k) > 0;
+                              return (
+                                <div
+                                  key={k}
+                                  className={`teaching-ledger-row${isAlert ? " is-alert" : ""}`}
+                                >
+                                  <dt>{title(k)}</dt>
+                                  <dd>{fmt(k)}</dd>
+                                </div>
+                              );
+                            })}
+                          </dl>
+
+                          {cluster.links.length > 0 && (
+                            <div className="teaching-cluster-links">
+                              {cluster.links.map(([targetTab, arLbl, enLbl]) => (
+                                <Link
+                                  key={targetTab}
+                                  className="teaching-mini-link"
+                                  href={href(targetTab)}
+                                >
+                                  {t(arLbl, enLbl)} ←
+                                </Link>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </details>
+                    );
+                  })}
+                </div>
+              </section>
+            </>
+          );
+        })()}
+
+      {/* Collapsible Filter Drawer (clean by default, auto-open when filtered) */}
+      <details
+        className="teaching-filter-card"
+        open={activeFilterChips.length > 0}
+      >
+        <summary>
+          <div className="teaching-filter-head">
+            <strong>
+              {t("البحث والتصفية", "Search & Filters")}
+              {activeFilterChips.length > 0
+                ? ` (${activeFilterChips.length})`
+                : ""}
+            </strong>
+            {activeFilterChips.length > 0 && (
+              <div className="teaching-active-chips">
+                {activeFilterChips.map((chip) => (
+                  <span key={chip} className="teaching-chip">
+                    {chip}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+          <span className="teaching-cluster-chevron">
+            <span className="filter-open-label">{t("فتح الفلاتر", "Open filters")}</span>
+            <span className="filter-close-label">{t("إغلاق الفلاتر", "Close filters")}</span>
+          </span>
+        </summary>
+
+        <div className="teaching-filter-body">
+          <form className="filters" action={path}>
+            <input type="hidden" name="tab" value={tab} />
+            <input type="hidden" name="lang" value={l} />
+            {admin &&
+              input(
+                "teacher",
+                t("رقم المحاضر", "Instructor ID"),
+                filters.teacher,
+                "number",
+                false,
+              )}
+            {input(
+              "course",
+              t("رقم الكورس", "Course ID"),
+              filters.course,
               "number",
               false,
             )}
-          {input(
-            "course",
-            t("رقم الكورس", "Course ID"),
-            filters.course,
-            "number",
-            false,
-          )}
-          {input(
-            "period",
-            t("الشهر · القاهرة", "Month · Cairo"),
-            filters.period,
-            "month",
-            false,
-          )}
-          {[
-            "people",
-            "courses",
-            "sales",
-            "attribution",
-            "promos",
-            "reconcile",
-            "audit",
-            "legacy",
-          ].includes(tab) &&
-            input("search", t("بحث", "Search"), filters.search, "search", false)}
-          {["people", "requests", "sales", "students"].includes(tab) &&
-            input("status", t("الحالة", "Status"), filters.status, "text", false)}
-          <div className="teaching-filter-actions">
-            <button className="campus-btn">{t("تطبيق", "Apply")}</button>
-            <Link className="teaching-clear-link" href={path + "?tab=" + tab + "&lang=" + l}>
-              {t("مسح", "Clear")}
-            </Link>
-          </div>
-        </form>
-
-        <details className="teaching-guide">
-          <summary>
-            {t("ملاحظات قواعد الاحتساب والتوقيت", "Accounting & Cairo timezone notes")}
-          </summary>
-          <p>
-            {t(
-              "حركة النقد حسب شهر العملية بتوقيت القاهرة. المبيعات حسب شهر التحصيل وتظهر المرتجعات التراكمية. الكشوف حسب شهر الإقفال، والمحفظة لكل كورسات المحاضر. التقدير قبل المصروفات والرسوم غير الموثقة.",
-              "Cash movements use the Cairo event month. Sales by capture month include cumulative refunds. Statements use closing month. Wallet covers all courses. Estimates exclude unallocated costs and missing fees.",
+            {input(
+              "period",
+              t("الشهر · القاهرة", "Month · Cairo"),
+              filters.period,
+              "month",
+              false,
             )}
-          </p>
-          {tab === "requests" && (
+            {[
+              "people",
+              "courses",
+              "sales",
+              "attribution",
+              "promos",
+              "reconcile",
+              "audit",
+              "legacy",
+            ].includes(tab) &&
+              input("search", t("بحث", "Search"), filters.search, "search", false)}
+            {["people", "requests", "sales", "students"].includes(tab) &&
+              input("status", t("الحالة", "Status"), filters.status, "text", false)}
+            <div className="teaching-filter-actions">
+              <button className="campus-btn">{t("تطبيق", "Apply")}</button>
+              <Link
+                className="teaching-clear-link"
+                href={path + "?tab=" + tab + "&lang=" + l}
+              >
+                {t("مسح", "Clear")}
+              </Link>
+            </div>
+          </form>
+
+          <details className="teaching-guide">
+            <summary>
+              {t(
+                "ملاحظات قواعد الاحتساب والتوقيت",
+                "Accounting & Cairo timezone notes",
+              )}
+            </summary>
             <p>
-              أرقام الأسعار والمبالغ داخل تفاصيل الطلب بالقرش. نسب الخصم بنقاط
-              الأساس، ١٠٠ نقطة تعادل ١٪.
+              {t(
+                "حركة النقد حسب شهر العملية بتوقيت القاهرة. المبيعات حسب شهر التحصيل وتظهر المرتجعات التراكمية. الكشوف حسب شهر الإقفال، والمحفظة لكل كورسات المحاضر. التقدير قبل المصروفات والرسوم غير الموثقة.",
+                "Cash movements use the Cairo event month. Sales by capture month include cumulative refunds. Statements use closing month. Wallet covers all courses. Estimates exclude unallocated costs and missing fees.",
+              )}
             </p>
-          )}
-          {tab === "lines" && (
-            <p>
-              التوزيع بحسب صافي التحصيل المؤهل قبل الرسوم. تفاصيل التوزيع بالقرش،
-              والقيود السالبة تسويات لاحقة.
-            </p>
-          )}
-        </details>
-      </section>
+            {tab === "requests" && (
+              <p>
+                أرقام الأسعار والمبالغ داخل تفاصيل الطلب بالقرش. نسب الخصم بنقاط
+                الأساس، ١٠٠ نقطة تعادل ١٪.
+              </p>
+            )}
+            {tab === "lines" && (
+              <p>
+                التوزيع بحسب صافي التحصيل المؤهل قبل الرسوم. تفاصيل التوزيع بالقرش،
+                والقيود السالبة تسويات لاحقة.
+              </p>
+            )}
+          </details>
+        </div>
+      </details>
 
       {/* Organized Actions Workbench */}
       {(tabActionPanel || courseCommercialPanel) && (

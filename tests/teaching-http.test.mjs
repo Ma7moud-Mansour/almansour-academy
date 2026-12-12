@@ -651,6 +651,14 @@ test(
     await page.locator(".teaching-mobile-nav summary").click();
     await page.locator('.teaching-mobile-links a[href*="tab=people"]').click();
     await page.waitForURL(/tab=people/);
+    const drawer = page.locator(".teaching-filter-card");
+    assert.equal(await drawer.getAttribute("open"), null);
+    await drawer.locator(":scope > summary").click();
+    await drawer.locator('input[name="search"]').fill("Test");
+    await drawer.getByRole("button", { name: "Apply" }).click();
+    await page.waitForURL(/search=Test/);
+    assert.equal(await drawer.locator(".teaching-chip").innerText(), "Search: Test");
+    await drawer.locator('input[name="search"]').waitFor({ state: "visible" });
     await page.locator(".teaching-clear-link").click();
     await page.waitForURL("**/control/teaching?tab=people&lang=en");
     await page.setViewportSize({ width: 1366, height: 880 });

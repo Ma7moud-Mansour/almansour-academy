@@ -87,7 +87,7 @@ export default function AdminShell({ admin, children }: {
 
       <div className="control-account">
         <span className="control-avatar">{initials || "م"}</span>
-        <div><b>{admin.fullName}</b><small>{roleLabels[admin.role]}</small></div>
+        <div><b dir="auto">{admin.fullName}</b><small>{roleLabels[admin.role]}</small></div>
         <form action="/api/admin/signout" method="post"><button type="submit" title="تسجيل الخروج" aria-label="تسجيل الخروج"><ControlIcon name="logout" /></button></form>
       </div>
     </aside>
