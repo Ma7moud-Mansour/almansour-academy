@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
     {source:"/api/:path*",headers:[privateRobots]},
     {source:"/control/:path*",headers:[privateRobots]},
     {source:"/dashboard",headers:[privateRobots]},
+    {source:"/instructor",headers:[privateRobots]},
     {source:"/account",headers:[privateRobots]},
     {source:"/results",headers:[privateRobots]},
     {source:"/learn/:path*",headers:[privateRobots]},

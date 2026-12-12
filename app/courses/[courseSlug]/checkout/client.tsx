@@ -14,16 +14,14 @@ export default function Checkout({
   existing,
   inline,
   catalogPrice,
-  directEnrollment,
 }: {
   course: number;
   title: string;
   en: boolean;
   initial: { base: number; discount: number; due: number };
-  existing: { id: number; code: string | null } | null;
+  existing: { expires: string; id: number; code: string | null } | null;
   inline: boolean;
   catalogPrice?: number;
-  directEnrollment: boolean;
 }) {
   const [code, setCode] = useState(existing?.code ?? "");
   const [q, setQ] = useState(initial);
@@ -42,13 +40,7 @@ export default function Checkout({
 
   const primaryClass = inline ? styles.primary : "campus-btn";
   const alternateClass = inline ? styles.secondary : "campus-alt";
-  const canEnrollDirectly =
-    directEnrollment &&
-    !dirty &&
-    !lastOrder &&
-    !code.trim() &&
-    q.discount === 0 &&
-    q.due > 0;
+  const [expires, setExpires] = useState(existing?.expires);
 
   async function applyPromo() {
     if (busy) return;
@@ -84,6 +76,7 @@ export default function Checkout({
         replacing: lastOrder,
       });
       setOrder(data.order);
+      setExpires(data.expires);
       setLastOrder(data.order);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Request failed.");
@@ -95,7 +88,7 @@ export default function Checkout({
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy || order || canEnrollDirectly || (!dirty && !q.due)) return;
+    if (busy || order || (!dirty && !q.due)) return;
     if (dirty) {
       await applyPromo();
       return;
@@ -112,7 +105,7 @@ export default function Checkout({
       {!inline && <h2>{title}</h2>}
       <form className={inline ? styles.form : "campus-form"} onSubmit={submit}>
         <label>
-          {en ? "Ambassador promo code (optional)" : "كود خصم السفير (اختياري)"}
+          {en ? "Promo code (optional)" : "كود خصم (اختياري)"}
           <div className={styles.promoRow}>
             <input
               dir="ltr"
@@ -136,13 +129,7 @@ export default function Checkout({
                 disabled={busy}
                 onClick={applyPromo}
               >
-                {busy
-                  ? "…"
-                  : en
-                    ? "Apply"
-                    : code.trim()
-                      ? "تطبيق"
-                      : "تحديث"}
+                {busy ? "…" : en ? "Apply" : code.trim() ? "تطبيق" : "تحديث"}
               </button>
             )}
           </div>
@@ -165,7 +152,7 @@ export default function Checkout({
                   <dd>{f(q.base)}</dd>
                 </div>
                 <div>
-                  <dt>{en ? "Ambassador discount" : "خصم السفير"}</dt>
+                  <dt>{en ? "Promo discount" : "الخصم"}</dt>
                   <dd>{f(q.discount)}</dd>
                 </div>
               </>
@@ -199,7 +186,7 @@ export default function Checkout({
               : "تواصل مع الإدارة لتفعيل الاشتراك المجاني"}
           </a>
         )}
-        {!order && !canEnrollDirectly && (dirty || q.due > 0) && (
+        {!order && (dirty || q.due > 0) && (
           <button className={primaryClass} disabled={busy}>
             {busy
               ? "…"
@@ -214,16 +201,6 @@ export default function Checkout({
                   : "إنشاء طلب السداد"}
           </button>
         )}
-        {canEnrollDirectly && (
-          <a
-            className={primaryClass}
-            href={`https://wa.me/${CONTACT_PHONE.slice(1)}?text=${encodeURIComponent(`أريد الاشتراك في كورس ${title}`)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            اطلب الاشتراك عبر واتساب
-          </a>
-        )}
         {error && (
           <p role="alert" className={inline ? styles.error : "campus-error"}>
             {localize(error, en)}
@@ -233,6 +210,14 @@ export default function Checkout({
 
       {order && (
         <div className={inline ? styles.order : undefined}>
+          {expires && (
+            <p>
+              {en ? "Price valid until (Cairo)" : "السعر صالح حتى (القاهرة)"}{" "}
+              {new Date(expires).toLocaleString(en ? "en-GB" : "ar-EG", {
+                timeZone: "Africa/Cairo",
+              })}
+            </p>
+          )}
           <h3 role="status">
             {en ? "Order" : "طلب رقم"} #{order}
           </h3>

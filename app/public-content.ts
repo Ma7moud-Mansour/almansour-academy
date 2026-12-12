@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { sql, and, asc, eq, inArray } from "drizzle-orm";
 import { cache } from "react";
 import { getDb } from "../db";
 import { admins, courseCategories, courseModules, courseReviews, courses, faqs, lessons, students, testimonials } from "../db/schema";
@@ -11,7 +11,7 @@ export const getPublicCourses = cache(async () => {
       description:courses.description,thumbnailUrl:courses.thumbnailUrl,trailerUrl:courses.trailerUrl,level:courses.level,language:courses.language,
       pricePiasters:courses.pricePiasters,discountType:courses.discountType,discountValue:courses.discountValue,discountStartsAt:courses.discountStartsAt,
       discountEndsAt:courses.discountEndsAt,featured:courses.featured,sortOrder:courses.sortOrder,updatedAt:courses.updatedAt,
-      categoryName:courseCategories.name,instructorName:admins.fullName,
+      categoryName:courseCategories.name,instructorName:sql<string|null>`coalesce((select p.name from teaching_courses m join teaching_profiles p on p.id=m.teacher where m.course=${courses.id}),${admins.fullName})`,
     }).from(courses).leftJoin(courseCategories,eq(courses.categoryId,courseCategories.id)).leftJoin(admins,eq(courses.instructorId,admins.id))
       .where(and(eq(courses.published,true),eq(courses.status,"published"))).orderBy(asc(courses.sortOrder),asc(courses.id)),
     db.select({id:courseModules.id,courseId:courseModules.courseId}).from(courseModules).where(eq(courseModules.published,true)),
@@ -31,7 +31,7 @@ export const getPublicCourse = cache(async (slug:string) => {
     description:courses.description,longDescription:courses.longDescription,requirements:courses.requirements,outcomes:courses.outcomes,
     thumbnailUrl:courses.thumbnailUrl,trailerUrl:courses.trailerUrl,level:courses.level,language:courses.language,pricePiasters:courses.pricePiasters,
     discountType:courses.discountType,discountValue:courses.discountValue,discountStartsAt:courses.discountStartsAt,discountEndsAt:courses.discountEndsAt,
-    featured:courses.featured,updatedAt:courses.updatedAt,categoryName:courseCategories.name,instructorName:admins.fullName,
+    featured:courses.featured,updatedAt:courses.updatedAt,categoryName:courseCategories.name,instructorName:sql<string|null>`coalesce((select p.name from teaching_courses m join teaching_profiles p on p.id=m.teacher where m.course=${courses.id}),${admins.fullName})`,
   }).from(courses).leftJoin(courseCategories,eq(courses.categoryId,courseCategories.id)).leftJoin(admins,eq(courses.instructorId,admins.id))
     .where(and(eq(courses.slug,slug),eq(courses.published,true),eq(courses.status,"published"))).limit(1);
   if(!course)return null;

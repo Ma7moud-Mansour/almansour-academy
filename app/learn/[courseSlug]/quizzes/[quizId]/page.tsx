@@ -9,5 +9,5 @@ export default async function QuizPage({params}:{params:Promise<{courseSlug:stri
   const student=await getStudent();if(!student)redirect("/signin");
   const {courseSlug,quizId}=await params,id=Number(quizId);if(!Number.isInteger(id)||id<1)notFound();
   const data=await loadStudentAssessment("quiz",id,student);if(!data)notFound();
-  return <AssessmentForm kind="quiz" {...data} backHref={`/learn/${courseSlug}`}/>;
+  return <AssessmentForm key={JSON.stringify([data.assessment.id,data.activeAttempt?.id,data.attemptsUsed])} kind="quiz" {...data} backHref={`/learn/${courseSlug}`}/>;
 }

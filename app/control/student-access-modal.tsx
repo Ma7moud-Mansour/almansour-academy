@@ -20,8 +20,9 @@ export default function StudentAccessModal({student,onClose}:{student:Student;on
   },[load]);
 
   async function toggle(courseId:number,active:boolean){
+    if(!active&&!window.confirm("منحة مجانية بدون تحصيل؟ لتسجيل بيع مدفوع أكّد الإيصال من شاشة الطلبات."))return;
     setMessage("جاري تحديث الصلاحية...");
-    const response=await fetch("/api/admin/student-access",{method:active?"DELETE":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({studentId:student.id,courseId})});
+    const response=await fetch("/api/admin/student-access",{method:active?"DELETE":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({studentId:student.id,courseId,freeGrant:!active})});
     const data=await response.json() as {error?:string};
     if(!response.ok){setMessage(data.error||"تعذر تحديث الصلاحية");return;}
     await load();setMessage(active?"تم سحب صلاحية الكورس":"تم منح صلاحية الكورس");
@@ -38,4 +39,4 @@ export default function StudentAccessModal({student,onClose}:{student:Student;on
   </AccessibleModal>;
 }
 
-function AccessButton({active,onClick}:{active:boolean;onClick:()=>void}){return <button className={active?"access-revoke":"access-grant"} onClick={onClick}>{active?"سحب الصلاحية":"منح الصلاحية"}</button>;}
+function AccessButton({active,onClick}:{active:boolean;onClick:()=>void}){return <button className={active?"access-revoke":"access-grant"} onClick={onClick}>{active?"سحب الصلاحية":"منحة مجانية"}</button>;}

@@ -26,7 +26,7 @@ export default function AnnouncementsPanel({ role }: { role: string }) {
   const load = useCallback(async () => {
     const [itemsResponse, coursesResponse] = await Promise.all([
       fetch("/api/admin/announcements", { cache: "no-store" }),
-      fetch("/api/admin/courses", { cache: "no-store" }),
+      fetch("/api/admin/courses?titles=1", { cache: "no-store" }),
     ]);
     const itemsData = (await itemsResponse.json()) as {
       items?: Item[];

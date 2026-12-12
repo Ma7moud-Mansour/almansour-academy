@@ -14,9 +14,9 @@ export async function POST(request:Request,{params}:Params){
   const student=await getStudent();if(!student)return Response.json({error:"سجل الدخول أولًا"},{status:401});
   const parsed=parse(await params);if(!parsed)return Response.json({error:"رابط غير صالح"},{status:400});
   try{
-    const body=await request.json() as {answers?:SubmittedAnswer[]};
+    const body=await request.json() as {attemptId?:number;answers?:SubmittedAnswer[]};
     if(!Array.isArray(body.answers))return Response.json({error:"الإجابات غير مكتملة"},{status:400});
-    const result=await submitStudentAssessment(parsed.kind,parsed.id,student,body.answers);
+    const result=await submitStudentAssessment(parsed.kind,parsed.id,student,body.answers,body.attemptId);
     if("error" in result)return Response.json({error:result.error},{status:result.status});
     return Response.json(result);
   }catch(cause){if(cause instanceof Error&&cause.message==="ATTEMPT_ALREADY_CLOSED")return Response.json({error:"تم إغلاق المحاولة بالفعل"},{status:409});console.error("Student assessment submission failed",cause);return Response.json({error:"تعذر تسليم الإجابات الآن"},{status:500});}

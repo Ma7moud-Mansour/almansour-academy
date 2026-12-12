@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useState, useTransition } from "react";
 import { secondsUntil } from "./assessment-utils";
 import ConfirmDialog from "./confirm-dialog";
 
@@ -65,6 +65,7 @@ export default function AssessmentForm({
   activeAttempt,
   history,
   backHref,
+  available,
   loadedAt,
 }: {
   kind: "assignment" | "quiz";
@@ -75,6 +76,7 @@ export default function AssessmentForm({
   activeAttempt: Active | null;
   history: History[];
   backHref: string;
+  available: boolean;
   loadedAt: number;
 }) {
   const router = useRouter();
@@ -84,7 +86,9 @@ export default function AssessmentForm({
 
   const [answers, setAnswers] = useState<Record<number, Answer>>({});
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  const [refreshing, transition] = useTransition();
+  const busy = saving || refreshing;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const draftSaved = Boolean(draftKey && Object.keys(answers).length > 0);
 
@@ -125,12 +129,16 @@ export default function AssessmentForm({
 
   useEffect(() => {
     if (expirationTime === null) return;
+    const start = performance.now();
     const timer = setInterval(
-      () => setRemainingSeconds(secondsUntil(expirationTime, Date.now())),
+      () =>
+        setRemainingSeconds(
+          secondsUntil(expirationTime, loadedAt + performance.now() - start),
+        ),
       1000,
     );
     return () => clearInterval(timer);
-  }, [expirationTime]);
+  }, [expirationTime, loadedAt]);
 
   useEffect(() => {
     if (remainingSeconds !== 0) return;
@@ -165,7 +173,8 @@ export default function AssessmentForm({
         setBusy(false);
         return;
       }
-      router.refresh();
+      transition(() => router.refresh());
+      setBusy(false);
     } catch {
       setMessage("حدث خطأ في الاتصال، حاول مرة تانية");
       setBusy(false);
@@ -185,7 +194,10 @@ export default function AssessmentForm({
             ? [...new Set([...old.selectedOptionIds, optionId])]
             : old.selectedOptionIds.filter((id) => id !== optionId)
           : [optionId];
-      return { ...current, [question.id]: { ...old, selectedOptionIds: selected } };
+      return {
+        ...current,
+        [question.id]: { ...old, selectedOptionIds: selected },
+      };
     });
   }
 
@@ -206,6 +218,7 @@ export default function AssessmentForm({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            attemptId: activeAttempt?.id,
             answers: questions.map(
               (question) =>
                 answers[question.id] ?? {
@@ -220,6 +233,7 @@ export default function AssessmentForm({
       const data = (await response.json()) as { error?: string };
       if (!response.ok) {
         setMessage(data.error || "تعذر التسليم");
+        if (response.status === 409) router.refresh();
         setBusy(false);
         return;
       }
@@ -230,7 +244,8 @@ export default function AssessmentForm({
           // ignore
         }
       }
-      router.refresh();
+      transition(() => router.refresh());
+      setBusy(false);
     } catch {
       setMessage("حدث خطأ في الاتصال أثناء التسليم، إجاباتك ما زالت محفوظة");
       setBusy(false);
@@ -264,18 +279,22 @@ export default function AssessmentForm({
           </div>
         )}
 
-        {!activeAttempt && remainingAttempts > 0 && (
-          <section className="assessment-start">
-            <h2>جاهز تبدأ؟</h2>
-            <p>
-              المحاولة والوقت هيبدأوا بمجرد الضغط على الزر. إجاباتك هتتحفظ
-              تلقائيًا كمسودة أثناء الحل.
-            </p>
-            <button type="button" onClick={start} disabled={busy}>
-              {busy ? "جاري البدء..." : "بدء محاولة جديدة"}
-            </button>
-          </section>
-        )}
+        {!activeAttempt &&
+          remainingAttempts > 0 &&
+          (!available || !questionCount ? (
+            <p>لا توجد محاولة متاحة حاليًا</p>
+          ) : (
+            <section className="assessment-start">
+              <h2>جاهز تبدأ؟</h2>
+              <p>
+                المحاولة والوقت هيبدأوا بمجرد الضغط على الزر. إجاباتك هتتحفظ
+                تلقائيًا كمسودة أثناء الحل.
+              </p>
+              <button type="button" onClick={start} disabled={busy}>
+                {busy ? "جاري البدء..." : "بدء محاولة جديدة"}
+              </button>
+            </section>
+          ))}
 
         {activeAttempt && (
           <form onSubmit={handleFormSubmit}>

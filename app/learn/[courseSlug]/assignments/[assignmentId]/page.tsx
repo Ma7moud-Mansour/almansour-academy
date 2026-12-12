@@ -9,5 +9,5 @@ export default async function AssignmentPage({params}:{params:Promise<{courseSlu
   const student=await getStudent();if(!student)redirect("/signin");
   const {courseSlug,assignmentId}=await params,id=Number(assignmentId);if(!Number.isInteger(id)||id<1)notFound();
   const data=await loadStudentAssessment("assignment",id,student);if(!data)notFound();
-  return <AssessmentForm kind="assignment" {...data} backHref={`/learn/${courseSlug}`}/>;
+  return <AssessmentForm key={JSON.stringify([data.assessment.id,data.activeAttempt?.id,data.attemptsUsed])} kind="assignment" {...data} backHref={`/learn/${courseSlug}`}/>;
 }

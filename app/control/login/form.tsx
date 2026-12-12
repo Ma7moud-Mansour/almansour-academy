@@ -22,6 +22,7 @@ export default function AdminLoginForm() {
   return <form className="control-login-form" onSubmit={submit}>
     <label><span>البريد الإلكتروني</span><input type="email" name="email" required autoComplete="username" inputMode="email" placeholder="admin@example.com" dir="ltr" /></label>
     <label><span>كلمة المرور</span><input type="password" name="password" required minLength={8} autoComplete="current-password" placeholder="••••••••••••" dir="ltr" /></label>
+    <label><span>رمز التحقق لمدير المنصة</span><input name="otp" autoComplete="one-time-code" inputMode="numeric" maxLength={6} dir="ltr" /></label>
     {error && <p className="control-login-error" role="alert">{error}</p>}
     <button type="submit" disabled={loading}>{loading ? <><i /> جاري التحقق...</> : "دخول لوحة التحكم"}</button>
   </form>;

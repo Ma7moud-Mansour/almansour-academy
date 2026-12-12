@@ -30,6 +30,7 @@ export default function StudentHeader({
         </Link>
 
         <div className={`student-header-links${menu ? " open" : ""}`}>
+          <Link href="/instructor" onClick={()=>setMenu(false)}>مساحة المحاضر</Link>
           <Link
             href="/courses"
             className={isActive("/courses") ? "active" : undefined}

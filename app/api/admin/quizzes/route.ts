@@ -171,9 +171,11 @@ function optionalPositiveInt(value: unknown) { return text(value) ? positiveInt(
 function positiveNumber(value: unknown) { const parsed = Number(value); return Number.isFinite(parsed) && parsed > 0 ? parsed : 0; }
 function percentage(value: unknown) { const parsed = Number(value); return Number.isFinite(parsed) ? Math.min(100, Math.max(0, parsed)) : 50; }
 function bool(value: unknown) { return value === true || value === "true" || value === "on" || value === 1; }
-function date(value: unknown) { const raw = text(value); if (!raw) return null; const parsed = new Date(raw); return Number.isNaN(parsed.valueOf()) ? null : parsed; }
+function date(value: unknown) { const raw = text(value); if (!raw) return null; const parsed = new Date(raw); if(Number.isNaN(parsed.valueOf())||!/(Z|[+-]\d\d:\d\d)$/i.test(raw))throw new Error("INVALID_DATES");return parsed; }
 function state(value: unknown): "draft" | "published" | "closed" { return value === "published" || value === "closed" ? value : "draft"; }
 function questionType(value: unknown): QuestionType | null { return value === "single_choice" || value === "multiple_choice" || value === "true_false" || value === "short_answer" ? value : null; }
 function invalid() { return Response.json({ error: "البيانات غير مكتملة أو اختيارات السؤال غير صحيحة" }, { status: 400 }); }
 function forbidden(){return Response.json({error:"لا يمكنك تعديل تقييم تابع لكورس غير مسند إليك"},{status:403});}
-function serverError(cause: unknown) { return Response.json({ error: cause instanceof Error && cause.message === "INVALID_DATES" ? "تاريخ النهاية يجب أن يكون بعد تاريخ البداية" : "تعذر حفظ الاختبار الآن" }, { status: cause instanceof Error && cause.message === "INVALID_DATES" ? 400 : 500 }); }
+function serverError(cause: unknown) {
+ if((cause as {cause?:{code?:string}})?.cause?.code==="23514")return Response.json({error:"احفظ الأسئلة قبل النشر. بعد بدء المحاولات أغلق التقييم وأنشئ نسخة جديدة لتغيير الأسئلة."},{status:409});
+ return Response.json({ error: cause instanceof Error && cause.message === "INVALID_DATES" ? "تاريخ النهاية يجب أن يكون بعد تاريخ البداية" : "تعذر حفظ الاختبار الآن" }, { status: cause instanceof Error && cause.message === "INVALID_DATES" ? 400 : 500 }); }

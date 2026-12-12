@@ -485,6 +485,29 @@ test(
                 ),
               );
             }
+            for (const lang of ["ar", "en"]) {
+              await page.setViewportSize({ width: 360, height: 800 });
+              await page.goto(origin + "/ambassadors?lang=" + lang);
+              const toggle = page.locator(".campus-toggle"),
+                dialog = page.getByRole("dialog");
+              assert.equal(
+                await page.locator(".campus-head nav:visible").count(),
+                0,
+              );
+              await toggle.click();
+              await dialog.waitFor();
+              assert.equal(await dialog.getByRole("link").count(), 5);
+              await checkAccessibility();
+              await page.keyboard.press("Escape");
+              await dialog.waitFor({ state: "hidden" });
+              await toggle.click();
+              await page.mouse.click(lang === "ar" ? 355 : 5, 300);
+              await dialog.waitFor({ state: "hidden" });
+              await toggle.click();
+              await page.setViewportSize({ width: 1366, height: 800 });
+              await dialog.waitFor({ state: "hidden" });
+              assert.ok(await page.locator(".campus-desktop").isVisible());
+            }
             await page.getByLabel("Successful sales").fill("10");
             assert.match(await page.locator("output").innerText(), /535.50/);
             const [cookieName, cookieValue] =
@@ -537,9 +560,7 @@ test(
             await page.setViewportSize({ width: 390, height: 844 });
             await db`insert into courses(title,slug,description,published,status,price_piasters) values('Networks','networks','QA',true,'published',60000)`;
             await page.goto(origin + "/courses/networks/checkout?lang=en");
-            await page
-              .getByLabel("Ambassador promo code (optional)")
-              .fill(code);
+            await page.getByLabel("Promo code (optional)").fill(code);
             await page.getByRole("button", { name: "Check price" }).click();
             const submit = page.getByRole("button", {
               name: "Create payment order",
@@ -555,6 +576,26 @@ test(
               .getByRole("link", { name: "Arrange payment on WhatsApp" })
               .waitFor();
 
+            const [direct] =
+              await db`insert into courses(title,slug,description,published,status,price_piasters) values('Direct','direct-sale','QA',true,'published',35000) returning id`;
+            await page.goto(origin + "/courses/direct-sale");
+            await page
+              .getByRole("button", { name: "إنشاء طلب السداد" })
+              .click();
+            const contact = page.getByRole("link", {
+              name: "تنسيق السداد عبر واتساب",
+            });
+            await contact.waitFor();
+            const [directOrder] =
+              await db`select id,due from campus_orders where course_id=${direct.id}`;
+            assert.equal(directOrder.due, 35000);
+            const message = new URL(
+              await contact.getAttribute("href"),
+            ).searchParams.get("text");
+            assert.ok(
+              message.includes("#" + directOrder.id) &&
+                message.includes("350.00"),
+            );
             const [inlineCourse] =
               await db`insert into courses(title,slug,description,published,status,price_piasters)
               values('Data Structures','data-structures','QA',true,'published',60000) returning id`;
@@ -575,9 +616,15 @@ test(
 
             await page.goto(origin + detailsPath);
             await page
-              .getByRole("link", { name: "اطلب الاشتراك عبر واتساب" })
+              .getByRole("button", { name: "إنشاء طلب السداد" })
               .waitFor();
-            const promo = page.getByLabel("كود خصم السفير (اختياري)");
+            assert.equal(
+              await page
+                .locator(".course-enroll-card a[href*='wa.me']")
+                .count(),
+              0,
+            );
+            const promo = page.getByLabel("كود خصم (اختياري)");
             const applyCode = page.getByRole("button", { name: "تطبيق الكود" });
             const createOrder = page.getByRole("button", {
               name: "إنشاء طلب السداد",
@@ -630,7 +677,15 @@ test(
               reference: "QA-INLINE",
             });
             await page.goto(origin + detailsPath);
-            await page.getByRole("link", { name: "متابعة الكورس" }).waitFor();
+            const resume = page.getByRole("link", {
+              name: "متابعة الكورس",
+              exact: true,
+            });
+            await resume.waitFor();
+            assert.equal(
+              await resume.getAttribute("href"),
+              "/learn/data-structures",
+            );
             assert.equal(await promo.count(), 0);
             const invite = await manager("invite", {
               email: "buyer@example.test",

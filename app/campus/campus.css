@@ -1,5 +1,7 @@
 .campus,
 .campus-admin {
+  --orange-btn: #b45b00;
+  --orange-btn-hover: #984d00;
   font-family: "Tajawal", Arial, sans-serif;
   color: var(--navy);
   line-height: 1.6;
@@ -172,7 +174,10 @@
   text-decoration: none;
   min-height: 46px;
   box-shadow: 0 8px 22px rgba(200, 104, 0, 0.22);
-  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.18s ease;
 }
 
 .campus-btn:hover:not(:disabled),
@@ -701,4 +706,79 @@
 
 .tier-3::before {
   background: #197780;
+}
+
+.campus-toggle {
+  display: none;
+}
+.campus-toggle,
+.campus-drawer button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  color: var(--navy);
+  place-items: center;
+  cursor: pointer;
+  font-size: 26px;
+}
+.campus-drawer {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  margin-inline-start: auto;
+  width: min(330px, 88vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  color: var(--navy);
+  background: white;
+}
+.campus-drawer::backdrop {
+  background: rgb(5 23 52 / 50%);
+}
+html:has(.campus-drawer[open]) {
+  overflow: hidden;
+}
+.campus-drawer > div {
+  min-height: 100%;
+  padding: 24px 20px;
+}
+.campus-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 18px;
+}
+.campus-head .campus-drawer nav {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+.campus-head .campus-drawer nav a {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding-inline: 14px;
+  font-size: 16px;
+}
+.campus-head .campus-drawer nav a:is(.campus-lang-toggle, .campus-nav-cta) {
+  justify-content: center;
+}
+@media (max-width: 960px) {
+  .campus-head > div {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .campus-head .campus-desktop {
+    display: none;
+  }
+  .campus-toggle {
+    display: grid;
+    flex: none;
+  }
 }

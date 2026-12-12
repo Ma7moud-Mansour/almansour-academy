@@ -58,7 +58,7 @@ export default async function LessonPage({
           {course.progressPercent}%)
         </small>
         <div
-          className="course-progress"
+          className="course-progress" role="progressbar" aria-valuenow={course.progressPercent} aria-valuemin={0} aria-valuemax={100}
           aria-label={`نسبة الإنجاز ${course.progressPercent}%`}
         >
           <span style={{ width: `${course.progressPercent}%` }} />

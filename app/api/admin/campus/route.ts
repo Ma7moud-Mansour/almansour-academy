@@ -17,7 +17,26 @@ export async function POST(request: Request) {
   if (limit) return limit;
   try {
     const body = await readBody(request);
-    const result = await getClient().begin((tx) => manage(tx, admin.id, body));
+    const result = await getClient().begin(async (tx) => {
+      const action = String(body.action).trim();
+      if (admin.role !== "super_admin") {
+        if (["confirm", "refund", "voidOrder"].includes(action)) {
+          const [mapped] =
+            await tx`select 1 from teaching_sales where receipt=${Number(body.id)}`;
+          if (mapped) return null;
+        }
+        if (["profile", "policy", "semester"].includes(action)) {
+          const [mapped] = await tx`select 1 from teaching_courses limit 1`;
+          if (mapped) return null;
+        }
+      }
+      return manage(tx, admin.id, body);
+    });
+    if (!result)
+      return Response.json(
+        { error: "يتطلب صلاحية مدير المنصة" },
+        { status: 403 },
+      );
     let warning = "";
     if (
       result.notifyStudent &&

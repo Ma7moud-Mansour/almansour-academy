@@ -282,7 +282,7 @@ export default async function Page({
     );
   } else if (tab === "orders") {
     const rows =
-      await db`select o.*,c.title,s.full_name,coalesce(o.promo_code,p.code) as code from campus_orders o join courses c on c.id=o.course_id join students s on s.id=o.student_id left join campus_profiles p on p.student_id=o.ambassador_id where s.full_name ilike ${like} or o.id::text=${term} or o.promo_code ilike ${like} or c.title ilike ${like} or p.code ilike ${like} order by o.id desc limit 25 offset ${offset}`;
+      await db`select o.*,o.expires<=clock_timestamp() expired,c.title,s.full_name,coalesce(o.promo_code,p.code) as code from campus_orders o join courses c on c.id=o.course_id join students s on s.id=o.student_id left join campus_profiles p on p.student_id=o.ambassador_id where s.full_name ilike ${like} or o.id::text=${term} or o.promo_code ilike ${like} or c.title ilike ${like} or p.code ilike ${like} order by o.id desc limit 25 offset ${offset}`;
     content = (
       <>
         <p>
@@ -309,7 +309,8 @@ export default async function Page({
             fmt(r.refunded),
             fmt(r.commission),
             <div key={r.id}>
-              {localize(r.status, en)}
+              {r.status==="pending"&&r.expired?t("منتهي","Expired"):localize(r.status, en)}
+              {r.status==="pending"&&<p>{t("انتهاء الطلب بتوقيت القاهرة","Expires (Cairo)")} {new Date(r.expires).toLocaleString(en?"en-GB":"ar-EG",{timeZone:"Africa/Cairo"})}</p>}
               {r.status === "pending" &&
                 form(
                   "voidOrder",
@@ -318,7 +319,7 @@ export default async function Page({
                   { id: r.id },
                   true,
                 )}
-              {r.status === "pending"
+              {r.status === "pending" && !r.expired
                 ? form(
                     "confirm",
                     t("تأكيد استلام السداد", "Verify received payment"),

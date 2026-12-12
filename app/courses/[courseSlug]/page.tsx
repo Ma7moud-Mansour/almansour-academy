@@ -142,7 +142,6 @@ export default async function CoursePage({ params }: Props) {
                 studentId={student.id}
                 inline
                 catalogPrice={price.originalPrice}
-                directEnrollment
               />
             ) : (
               <>

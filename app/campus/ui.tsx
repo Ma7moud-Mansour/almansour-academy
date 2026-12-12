@@ -1,3 +1,4 @@
+import CampusNavigation from "./navigation";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import BrandLogo from "@/app/brand-logo";
@@ -94,7 +95,7 @@ export function Frame({
               subtitle={en ? "Campus Ambassadors" : "سفراء المنصور"}
             />
           </Link>
-          <nav aria-label={t("التنقل", "Navigation")}>
+          <CampusNavigation en={en}>
             <Link href={academyOrigin + "/"}>{t("الرئيسية", "Academy")}</Link>
             <Link href={academyOrigin + "/courses"}>
               {t("الكورسات", "Courses")}
@@ -117,7 +118,7 @@ export function Frame({
             >
               {en ? "العربية" : "English"}
             </Link>
-          </nav>
+          </CampusNavigation>
         </div>
       </header>
       <main className="campus-main">{children}</main>

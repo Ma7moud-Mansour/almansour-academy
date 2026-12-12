@@ -1,3 +1,4 @@
+import {secretFor, proof} from "./teaching/mfa";
 import { and, eq, gt } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { getDb } from "../db";
@@ -15,6 +16,10 @@ export async function getAdmin() {
     .innerJoin(admins, eq(adminSessions.adminId, admins.id))
     .where(and(eq(adminSessions.tokenHash, tokenHash), gt(adminSessions.expiresAt, new Date()), eq(admins.active, true)))
     .limit(1);
+  if(admin?.role==="super_admin"){
+    const key=secretFor(admin.email);
+    if(key ? (await cookies()).get("admin_factor")?.value!==proof(key,token) : process.env.NODE_ENV==="production")return null;
+  }
   return admin ?? null;
 }
 

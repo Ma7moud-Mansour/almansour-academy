@@ -44,7 +44,8 @@ export default function AssessmentAdminPanel({ kind }: { kind:Kind }) {
   async function save(event:FormEvent<HTMLFormElement>,extra?:Record<string,unknown>){
     event.preventDefault();if(!editing)return;
     const raw=Object.fromEntries(new FormData(event.currentTarget));
-    const payload={...raw,...extra,resource:editing.resource==="assessment"?resource:"question",id:editing.item?.id,
+    const iso=(v:FormDataEntryValue|undefined)=>v?new Date(String(v)).toISOString():null;
+    const payload={...raw,availableFrom:iso(raw.availableFrom),availableUntil:iso(raw.availableUntil),...extra,resource:editing.resource==="assessment"?resource:"question",id:editing.item?.id,
       courseId:editing.resource==="assessment"?raw.courseId:undefined,moduleId:editing.resource==="assessment"?raw.moduleId:undefined,
       lessonId:editing.resource==="assessment"?raw.lessonId:undefined,
       [`${resource}Id`]:editing.resource==="question"?editing.assessmentId:undefined,
@@ -118,8 +119,8 @@ function AssessmentModal({kind,editing,courses,modules,lessons,close,save}:{kind
     <label>عدد المحاولات<input name="maxAttempts" type="number" min="1" defaultValue={item?.maxAttempts??1} required/></label>
     <label>درجة النجاح %<input name="passingScore" type="number" min="0" max="100" step=".01" defaultValue={item?.passingScore??50}/></label>
     <label>الترتيب<input name="sortOrder" type="number" min="0" defaultValue={item?.sortOrder??0}/></label>
-    <label>متاح من<input name="availableFrom" type="datetime-local" defaultValue={localDate(item?.availableFrom)}/></label>
-    <label>متاح حتى<input name="availableUntil" type="datetime-local" defaultValue={localDate(item?.availableUntil)}/></label>
+    <label>متاح من (بتوقيت جهازك)<input name="availableFrom" type="datetime-local" defaultValue={localDate(item?.availableFrom)}/></label>
+    <label>متاح حتى (بتوقيت جهازك)<input name="availableUntil" type="datetime-local" defaultValue={localDate(item?.availableUntil)}/></label>
     {kind==="quiz"&&<><label className="publish-check"><input name="shuffleQuestions" type="checkbox" defaultChecked={item?.shuffleQuestions??false}/> ترتيب الأسئلة عشوائي</label><label className="publish-check"><input name="showAnswersAfterSubmit" type="checkbox" defaultChecked={item?.showAnswersAfterSubmit??true}/> إظهار الإجابات بعد التسليم</label></>}
     <button className="save-button" type="submit">حفظ {label}</button>
   </form></AccessibleModal>;

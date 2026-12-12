@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { students } from "../../../../db/schema";
 import { requireApiAdmin } from "../../../admin-auth";
@@ -13,11 +13,14 @@ const publicFields = {
   active: students.active, createdAt: students.createdAt,
 };
 
-export async function GET() {
+export async function GET(request:Request) {
   const auth = await requireApiAdmin();
   if (auth instanceof Response) return auth;
-  const rows = await getDb().select(publicFields).from(students).orderBy(desc(students.createdAt), desc(students.id));
-  return Response.json({ students: rows });
+  const params=new URL(request.url).searchParams;
+  const page=Math.min(100000,Math.max(1,parseInt(params.get("page")||"1",10)||1));
+  const q=params.get("q")?.trim()||"";
+  const rows=await getDb().select(publicFields).from(students).where(q?sql`strpos(lower(concat_ws(' ',${students.fullName},${students.email},${students.phone},${students.faculty},${students.university})),lower(${q}))>0`:undefined).orderBy(desc(students.createdAt),desc(students.id)).limit(26).offset((page-1)*25);
+  return Response.json({students:rows.slice(0,25),hasMore:rows.length>25});
 }
 
 export async function PUT(request: Request) {

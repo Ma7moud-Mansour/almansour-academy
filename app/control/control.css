@@ -4,7 +4,7 @@
   --control-ink:#10233f;
   --control-muted:#54667e;
   --control-border:#e4eaf1;
-  --control-accent:#c86800;
+  --control-accent:#a55000;
   min-height:100vh;
   display:grid;
   grid-template-columns:280px minmax(0,1fr);
@@ -76,7 +76,7 @@
 .control-page-header h1{margin:5px 0 7px;color:var(--control-ink);font-size:30px;line-height:1.35;letter-spacing:-.6px}
 .control-page-header p{margin:0;color:var(--control-muted);font-size:12px;line-height:1.8}
 .control-page-actions{display:flex;gap:9px;flex:0 0 auto}
-.control-primary-action{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 18px;border:0;border-radius:11px;background:linear-gradient(135deg,#dc7a04,#b85d00);box-shadow:0 10px 24px rgba(184,93,0,.22);color:#fff;text-decoration:none;font-size:13px;font-weight:900}
+.control-primary-action{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 18px;border:0;border-radius:11px;background:linear-gradient(135deg,#a95200,#894000);box-shadow:0 10px 24px rgba(184,93,0,.22);color:#fff;text-decoration:none;font-size:13px;font-weight:900}
 
 .control-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
 .control-stat-card{--stat:#1b5b9c;--stat-soft:#eaf2fb;position:relative;min-height:142px;padding:20px;display:flex;align-items:flex-start;justify-content:space-between;overflow:hidden;background:var(--control-card);border:1px solid var(--control-border);border-radius:17px;box-shadow:0 7px 24px rgba(24,45,77,.035)}
@@ -142,8 +142,8 @@
 .control-login-security{position:relative;z-index:1;display:flex;align-items:center;gap:11px;padding-top:22px;border-top:1px solid rgba(255,255,255,.1)}
 .control-login-security>i{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:rgba(70,190,116,.14);color:#77d39a;font-style:normal}.control-login-security>div{display:flex;flex-direction:column}.control-login-security b{font-size:10px}.control-login-security small{margin-top:3px;color:#8196b2;font-size:9px}
 .control-login-card{padding:42px 44px;display:flex;flex-direction:column;justify-content:center;background:#fff}
-.control-login-back{align-self:flex-start;margin-bottom:auto;color:#8190a4;text-decoration:none;font-size:10px;font-weight:700}.control-login-back:hover{color:#c87500}
-.control-login-card-head{margin:55px 0 28px}.control-login-card-head>span{color:#c87500;font-size:10px;font-weight:900}.control-login-card-head h2{margin:7px 0 5px;font-size:28px}.control-login-card-head p{margin:0;color:#8491a2;font-size:11px}
+.control-login-back{align-self:flex-start;margin-bottom:auto;color:#51627a;text-decoration:none;font-size:10px;font-weight:700}.control-login-back:hover{color:#a55000}
+.control-login-card-head{margin:55px 0 28px}.control-login-card-head>span{color:#a55000;font-size:10px;font-weight:900}.control-login-card-head h2{margin:7px 0 5px;font-size:28px}.control-login-card-head p{margin:0;color:#52657b;font-size:11px}
 .control-login-form{display:flex;flex-direction:column;gap:17px}
 .control-login-form label>span{display:block;margin-bottom:7px;color:#455974;font-size:10px;font-weight:900}
 .control-login-form input{width:100%;padding:13px 14px;border:1px solid #dce4ed;border-radius:11px;background:#f9fbfd;color:#10233f;outline:none}
@@ -152,7 +152,7 @@
 .control-login-form button:disabled{cursor:wait;opacity:.72}.control-login-form button i{display:inline-block;width:12px;height:12px;margin-left:7px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;vertical-align:middle;animation:control-spin .8s linear infinite}
 @keyframes control-spin{to{transform:rotate(360deg)}}
 .control-login-error{margin:0;padding:10px 12px;border:1px solid #f1c9c9;border-radius:9px;background:#fff0f0;color:#a73131;font-size:10px}
-.control-login-note{margin-top:auto;padding-top:22px;color:#9aa5b3;font-size:8px;line-height:1.7;text-align:center}
+.control-login-note{margin-top:auto;padding-top:22px;color:#52657b;font-size:8px;line-height:1.7;text-align:center}
 
 @media(max-width:1120px){
   .control-shell{grid-template-columns:250px minmax(0,1fr)}

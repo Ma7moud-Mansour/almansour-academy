@@ -39,9 +39,8 @@ export async function POST(request: Request) {
           );
           return { base, discount, due };
         }
-        case "order":
-          return {
-            order: await placeOrder(
+        case "order": {
+            const order=await placeOrder(
               tx,
               id,
               integer(b.course),
@@ -49,8 +48,10 @@ export async function POST(request: Request) {
               click,
               integer(b.expected, 0),
               b.replacing ? integer(b.replacing) : undefined,
-            ),
-          };
+            );
+            const [record]=await tx`select expires from campus_orders where id=${order}`;
+            return {order,expires:record.expires};
+          }
         case "withdraw": {
           requireValue(
             b.confirm === "yes",
