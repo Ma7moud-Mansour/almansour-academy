@@ -1,13 +1,57 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isCampusHost, requestHost } from "./app/campus/public-url";
+import { isRecruitmentHost } from "./app/recruitment/public-url";
 import { SITE_URL } from "./app/seo";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const MAX_API_BODY_BYTES = 512 * 1024;
+const RECRUITMENT_PAGES = new Set(["/", "/apply", "/activate", "/status"]);
+const RECRUITMENT_PASSTHROUGH_PATHS = new Set([
+  "/privacy",
+  "/terms",
+  "/api/health",
+]);
 
 export function proxy(request: NextRequest) {
   const expectedHost = requestHost(request.headers);
-  const campusHost = isCampusHost(expectedHost);
+  const recruitmentHost = isRecruitmentHost(expectedHost);
+  const campusHost = !recruitmentHost && isCampusHost(expectedHost);
+
+  if (
+    !campusHost &&
+    !recruitmentHost &&
+    request.nextUrl.pathname !== "/" &&
+    RECRUITMENT_PAGES.has(request.nextUrl.pathname)
+  )
+    return new NextResponse(null, { status: 404 });
+  if (recruitmentHost) {
+    const pathname = request.nextUrl.pathname;
+    const isRecruitmentApi = pathname.startsWith("/api/recruitment/");
+    const isAllowedPage =
+      RECRUITMENT_PAGES.has(pathname) ||
+      RECRUITMENT_PASSTHROUGH_PATHS.has(pathname);
+
+    if (!isRecruitmentApi && !isAllowedPage) {
+      if (!["GET", "HEAD"].includes(request.method)) {
+        return new NextResponse(null, { status: 404 });
+      }
+      const target = new URL(SITE_URL);
+      target.pathname = pathname;
+      target.search = request.nextUrl.search;
+      return NextResponse.redirect(target, 308);
+    }
+
+    if (pathname === "/activate" && ["GET", "HEAD"].includes(request.method)) {
+      const destination = new URL("/ambassadors/recruit/activate", SITE_URL);
+      destination.search = request.nextUrl.search;
+      return NextResponse.redirect(destination, 307);
+    }
+
+    if (isAllowedPage && !["GET", "HEAD"].includes(request.method)) {
+      return new NextResponse(null, { status: 405 });
+    }
+  }
+
   if (campusHost && request.nextUrl.pathname !== "/") {
     if (!["GET", "HEAD"].includes(request.method))
       return new NextResponse(null, { status: 404 });
@@ -22,6 +66,7 @@ export function proxy(request: NextRequest) {
   const course = /^\/courses\/([^/]+)$/.exec(request.nextUrl.pathname);
   if (
     !campusHost &&
+    !recruitmentHost &&
     request.method === "GET" &&
     referral &&
     (request.nextUrl.pathname === "/" || course)

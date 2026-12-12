@@ -845,6 +845,14 @@ export default async function Page({
         {en ? "العربية" : "English"}
       </Link>
       <h1>{t("برنامج السفراء", "Campus ambassadors")}</h1>
+      <p style={{ marginBlock: "0 12px" }}>
+        <Link className="campus-alt" href="/control/ambassadors/applications">
+          {t(
+            "إدارة طلبات التوظيف والتقييم (بوابة السفراء الجديدة) ←",
+            "Open Ambassador Recruitment Applications & Evaluation →",
+          )}
+        </Link>
+      </p>
       <Sections tabs={modules} tab={tab} href={(k) => base + k} l={l} />
       {["people", "orders", "wallet", "resources"].includes(tab) && (
         <form className="campus-actions">

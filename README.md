@@ -77,3 +77,18 @@ bash scripts/deploy-hostinger.sh
 - إضافة Google Search Console ورفع `/sitemap.xml`.
 - اختبار التسجيل، كود البريد، الدخول، الاستعادة، منح كورس، تشغيل محاضرة، تسليم تقييم، والتصحيح على بيئة staging قبل فتح المنصة.
 - الدفع الإلكتروني غير مفعّل حاليًا؛ منح الاشتراك يتم من لوحة الإدارة حتى اكتمال تكامل فوري.
+
+## بوابة توظيف سفراء الجامعات (Campus Ambassador Recruitment Platform)
+
+تضم المنصة بوابة رسمية ثنائية اللغة (العربية RTL افتراضيًا مع دعم الإنجليزية LTR) لتوظيف سفراء أكاديمية المنصور في الجامعات المصرية، تعمل عبر النطاق الفرعي `https://ambassadorsform.elmansour.online` (وكذلك عبر `/ambassadors/recruit`) ومتكاملة بالكامل مع لوحة تحكم الإدارة (`/control/ambassadors/applications`) ولوحة السفير (`/ambassador/dashboard`).
+
+- متغير البيئة للنطاق الفرعي: `RECRUITMENT_PUBLIC_URL=https://ambassadorsform.elmansour.online`
+- الترحيل المضاف: `drizzle-pg/0017_ambassador_recruitment.sql` (مضاف بشكل غير هدّام على قاعدة البيانات الحالية).
+- اختبار التكامل الكامل لبوابة التوظيف: `npm run test:recruitment:http` (يتطلب `CAMPUS_TEST_DATABASE_URL`).
+
+راجع الوثائق التفصيلية:
+- [ARCHITECTURE.md](ARCHITECTURE.md) — البنية المعمارية وتوجيه النطاق الفرعي والأمان
+- [API_DOCUMENTATION.md](API_DOCUMENTATION.md) — مرجع واجهات البرمجة العامة والإدارية
+- [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) — مخطط الجداول والفهارس والقيود
+- [DEPLOYMENT.md](DEPLOYMENT.md) — دليل النشر وإعداد DNS وSSL وNginx
+- [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md) — تقرير التنفيذ والقيود وحالة الاختبارات

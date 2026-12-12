@@ -24,6 +24,7 @@ const navigation: NavGroup[] = [
   { label: "المستخدمون", items: [
     { href: "/control/teaching", label: "المحاضرون والتسويات", icon: "team", roles: ["super_admin"] },
     { href: "/control/ambassadors", label: "برنامج السفراء", icon: "ambassadors", roles: managerRoles },
+    { href: "/control/ambassadors/applications", label: "طلبات توظيف السفراء", icon: "ambassadors", roles: managerRoles },
     { href: "/control/students", label: "الطلاب والاشتراكات", icon: "students", roles: managerRoles },
     { href: "/control/team", label: "فريق الإدارة", icon: "team", roles: ["super_admin"] },
   ] },

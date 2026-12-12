@@ -27,6 +27,10 @@ const nextConfig: NextConfig = {
     {source:"/signup",headers:[privateRobots]},
     {source:"/forgot-password",headers:[privateRobots]},
     {source:"/reset-password",headers:[privateRobots]},
+    {source:"/ambassadors/recruit/status",headers:[privateRobots]},
+    {source:"/ambassadors/recruit/activate",headers:[privateRobots]},
+    {source:"/status",headers:[privateRobots]},
+    {source:"/activate",headers:[privateRobots]},
     ];
   },
 };

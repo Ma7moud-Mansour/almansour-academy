@@ -12,6 +12,7 @@ import {
 import { defaultTiers, type Tiers } from "../campus/rules";
 import Calculator from "./calculator";
 import { campusPublicUrl } from "../campus/public-url";
+import { recruitmentAbsoluteUrl } from "../recruitment/public-url";
 import { SITE_URL } from "../seo";
 export function generateMetadata() {
   const url = campusPublicUrl()?.href ?? "/ambassadors";
@@ -35,7 +36,7 @@ export default async function Page({
   const publicUrl = campusPublicUrl();
   const academyOrigin = publicUrl ? SITE_URL : "";
   const tiers: Tiers = s?.tiers ?? defaultTiers,
-    apply = localLink(academyOrigin + "/ambassadors/apply", l);
+    apply = localLink(recruitmentAbsoluteUrl("/apply"), l);
   return (
     <Frame
       l={l}

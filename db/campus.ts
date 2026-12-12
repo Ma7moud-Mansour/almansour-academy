@@ -88,6 +88,8 @@ export const campusProfiles = pgTable(
   "campus_profiles",
   {
     studentId: student().primaryKey(),
+    ambassadorUid: text("ambassador_uid").unique(),
+    levelId: integer("level_id"),
     code: text("code").notNull().unique(),
     university: text("university").notNull(),
     status: text("status").notNull().default("active"),
@@ -235,7 +237,11 @@ export const campusNotices = pgTable(
 export const campusUniversities = pgTable("campus_universities", {
   id: id(),
   name: text("name").unique().notNull(),
+  nameEn: text("name_en"),
+  category: text("category").notNull().default("public"),
+  governorate: text("governorate"),
   faculties: text("faculties").array().notNull(),
+  active: boolean("active").notNull().default(true),
 });
 export const campusMedia = pgTable("campus_media", {
   id: uuid("id").primaryKey().defaultRandom(),
