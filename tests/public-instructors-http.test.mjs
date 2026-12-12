@@ -487,7 +487,22 @@ test(
           slug: "new-slug",
           show_links: false,
         });
-        assert.equal((await get(path, { redirect: "manual" })).status, 307);
+        const forwarded = {
+          "x-forwarded-host": "elmansour.online",
+          "x-forwarded-proto": "https",
+        };
+        const moved = await get(path + "?lang=en", {
+          redirect: "manual",
+          headers: forwarded,
+        });
+        assert.equal(moved.status, 307);
+        assert.equal(
+          moved.headers.get("location"),
+          new URL(
+            next + "?lang=en",
+            process.env.NEXT_PUBLIC_SITE_URL || "https://elmansour.online",
+          ).href,
+        );
         assert.equal(
           (await (await get("/api" + next)).json()).instructor.github,
           "",
@@ -500,6 +515,10 @@ test(
         });
         for (const p of [api, "/api" + next, next + "/photo?v=1", next, path])
           assert.equal((await get(p)).status, 404, p);
+        const missing = await get(next, { headers: forwarded });
+        assert.equal(missing.status, 404);
+        assert.equal(missing.headers.get("x-middleware-rewrite"), null);
+        assert.doesNotMatch(await missing.text(), /Updated biography/);
         for (const p of [
           "/sitemap.xml",
           "/courses/test-1",
