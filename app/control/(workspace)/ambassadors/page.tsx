@@ -839,30 +839,51 @@ export default async function Page({
   }
   return (
     <section className="campus-admin" dir={en ? "ltr" : "rtl"} lang={l}>
-      <Link
-        href={"/control/ambassadors?tab=" + tab + "&lang=" + (en ? "ar" : "en")}
-      >
-        {en ? "العربية" : "English"}
-      </Link>
-      <h1>{t("برنامج السفراء", "Campus ambassadors")}</h1>
-      <p style={{ marginBlock: "0 12px" }}>
-        <Link className="campus-alt" href="/control/ambassadors/applications">
-          {t(
-            "إدارة طلبات التوظيف والتقييم (بوابة السفراء الجديدة) ←",
-            "Open Ambassador Recruitment Applications & Evaluation →",
-          )}
-        </Link>
-      </p>
+      <header className="control-page-header">
+        <div>
+          <span>{t("إدارة برنامج السفراء", "Campus Ambassador Operations")}</span>
+          <h1>{t("برنامج السفراء", "Campus ambassadors")}</h1>
+          <p>
+            {t(
+              "تابع السفراء النشطين، الإيصالات، العمولات، طلبات السحب، وسياسات الفصول الدراسية.",
+              "Manage active ambassadors, payment reconciliation, wallets, and semester policies.",
+            )}
+          </p>
+        </div>
+        <div className="control-page-actions">
+          <Link
+            className="control-secondary-action"
+            href={"/control/ambassadors?tab=" + tab + "&lang=" + (en ? "ar" : "en")}
+          >
+            {en ? "العربية" : "English"}
+          </Link>
+          <Link
+            className="control-primary-action"
+            href="/control/ambassadors/applications"
+          >
+            {t("طلبات توظيف السفراء", "Recruitment Applications")}
+          </Link>
+        </div>
+      </header>
       <Sections tabs={modules} tab={tab} href={(k) => base + k} l={l} />
       {["people", "orders", "wallet", "resources"].includes(tab) && (
-        <form className="campus-actions">
+        <form
+          className="campus-actions"
+          style={{
+            background: "#ffffff",
+            border: "1px solid #e3dfd4",
+            borderRadius: 14,
+            padding: "14px 16px",
+            marginBottom: 18,
+          }}
+        >
           <input type="hidden" name="tab" value={tab} />
           <input type="hidden" name="lang" value={l} />
-          <label>
+          <label style={{ flex: "1 1 240px" }}>
             {t("بحث", "Search")}
             <input name="search" defaultValue={term} />
           </label>
-          <button className="campus-alt">{t("بحث", "Search")}</button>
+          <button className="campus-btn">{t("بحث", "Search")}</button>
         </form>
       )}
       {content}

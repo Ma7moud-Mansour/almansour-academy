@@ -86,7 +86,18 @@ export default async function ControlDashboardPage() {
       eyebrow="مركز القيادة"
       title={`أهلًا، ${admin.fullName.split(/\s+/)[0]}`}
       description="تابع حالة المنصة وانتقل مباشرة إلى المهمة التي تريد تنفيذها."
-      actions={<Link className="control-primary-action" href="/control/courses">إدارة الكورسات</Link>}
+      actions={
+        <>
+          {admin.role === "super_admin" && (
+            <Link className="control-secondary-action" href="/control/teaching">
+              المحاضرون والتسويات
+            </Link>
+          )}
+          <Link className="control-primary-action" href="/control/courses">
+            إدارة الكورسات
+          </Link>
+        </>
+      }
     />
 
     <section className="control-stat-grid" aria-label="ملخص المنصة">
@@ -121,21 +132,58 @@ export default async function ControlDashboardPage() {
 
 function getQuickLinks(role: string) {
   const links = [
-    { href: "/control/courses", mark: "ك", title: "الكورسات", description: "إضافة كورس أو محاضرة" },
-    { href: "/control/assignments", mark: "و", title: "واجب جديد", description: "إنشاء أسئلة وموعد نشر" },
-    { href: "/control/quizzes", mark: "خ", title: "اختبار جديد", description: "تحديد الوقت والمحاولات" },
-    { href: "/control/announcements", mark: "إ", title: "إعلان", description: "التواصل مع الطلاب" },
+    { href: "/control/courses", mark: "ك", title: "الكورسات والمحاضرات", description: "إضافة كورس أو محاضرة وتعديل المحتوى" },
+    { href: "/control/assignments", mark: "و", title: "الواجبات", description: "إنشاء واجبات وأسئلة وموعد نشر" },
+    { href: "/control/quizzes", mark: "خ", title: "الاختبارات", description: "إعداد الوقت والمحاولات والأسئلة" },
+    { href: "/control/announcements", mark: "إ", title: "الإعلانات", description: "إرسال تحديثات للطلاب" },
   ];
-  if (["super_admin", "admin"].includes(role)) links.splice(1, 0, { href: "/control/students", mark: "ط", title: "الطلاب", description: "الوصول والاشتراكات" });
+  if (["super_admin", "admin"].includes(role)) {
+    links.splice(1, 0,
+      { href: "/control/students", mark: "ط", title: "الطلاب والاشتراكات", description: "إدارة الحسابات وصلاحيات الكورسات" },
+      { href: "/control/ambassadors/applications", mark: "س", title: "طلبات السفراء", description: "مراجعة المتقدمين وتقييمهم" },
+    );
+  }
+  if (role === "super_admin") {
+    links.splice(2, 0, { href: "/control/teaching", mark: "م", title: "المحاضرون والتسويات", description: "الموافقات، التحصيل، والإقفال الشهري" });
+  }
   return links;
 }
 
 function actionLabel(action: string) {
-  return ({ create: "إضافة", update: "تعديل", delete: "حذف", grant: "منح", revoke: "سحب", grade: "تصحيح", grant_student_access: "منح صلاحية", revoke_student_access: "سحب صلاحية" } as Record<string, string>)[action] ?? action;
+  const map: Record<string, string> = {
+    create: "إضافة",
+    update: "تعديل",
+    delete: "حذف",
+    grant: "منح",
+    revoke: "سحب",
+    grade: "تصحيح",
+    grant_student_access: "منح صلاحية",
+    revoke_student_access: "سحب صلاحية",
+    recruitment_status_transition: "تحديث حالة طلب سفير",
+    recruitment_accept_and_provision: "قبول وتفعيل سفير",
+    recruitment_evaluation_updated: "تحديث تقييم متقدم",
+    recruitment_note_added: "إضافة ملاحظة داخلية",
+    recruitment_settings_updated: "تحديث إعدادات السفراء",
+    recruitment_csv_export: "تصدير طلبات السفراء",
+  };
+  if (map[action]) return map[action];
+  if (action.startsWith("campus_")) return "عملية سفراء · " + action.replace("campus_", "");
+  return action;
 }
 
 function entityLabel(entity: string) {
-  return ({ course: "كورس", student: "طالب", enrollment: "اشتراك", assignment: "واجب", quiz: "اختبار", admin: "حساب إدارة", announcement: "إعلان", review: "تقييم" } as Record<string, string>)[entity] ?? entity;
+  return ({
+    course: "كورس",
+    student: "طالب",
+    enrollment: "اشتراك",
+    assignment: "واجب",
+    quiz: "اختبار",
+    admin: "حساب إدارة",
+    announcement: "إعلان",
+    review: "تقييم",
+    campus: "برنامج السفراء",
+    ambassador_application: "طلب سفير",
+  } as Record<string, string>)[entity] ?? entity;
 }
 
 function formatDate(value: Date) {

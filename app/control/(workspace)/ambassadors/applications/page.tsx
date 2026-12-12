@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { platformManagers, requireControlAdmin } from "../../../control-access";
+import ControlPageHeader from "../../../page-header";
 import {
   getPublicProgramSettings,
   getRecruitmentOverview,
@@ -73,12 +75,16 @@ export default async function ControlRecruitmentApplicationsPage({
 
   return (
     <div className="campus-admin">
-      <div style={{ marginBottom: 16 }}>
-        <h1 style={{ margin: "0 0 6px" }}>إدارة توظيف سفراء الجامعات</h1>
-        <p style={{ margin: 0, color: "var(--ink-muted)", fontSize: 15 }}>
-          مراجعة طلبات السفراء الجدد، التقييم اليدوي، إدارة حالات الطلب، وتفعيل حسابات المقبولين.
-        </p>
-      </div>
+      <ControlPageHeader
+        eyebrow="توظيف السفراء الجامعيين"
+        title="طلبات توظيف السفراء"
+        description="مراجعة طلبات السفراء الجدد، التقييم اليدوي بـ 100 درجة، إدارة مراحل القبول، وتفعيل حسابات المقبولين."
+        actions={
+          <Link className="control-secondary-action" href="/control/ambassadors">
+            العمليات المالية والأكواد
+          </Link>
+        }
+      />
 
       <RecruitmentAdminPanel
         isSuperAdmin={admin.role === "super_admin"}

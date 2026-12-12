@@ -935,8 +935,8 @@ export default function RecruitmentAdminPanel({
                     <span className="recruit-badge tone-info">{lvl.slug}</span>
                   </div>
                   <div className="recruit-field-grid">
-                    <div className="recruit-field">
-                      <label className="recruit-label">الاسم بالعربية</label>
+                    <label className="recruit-field">
+                      <span className="recruit-label">الاسم بالعربية</span>
                       <input
                         className="recruit-input"
                         disabled={!isSuperAdmin}
@@ -948,9 +948,9 @@ export default function RecruitmentAdminPanel({
                           }))
                         }
                       />
-                    </div>
-                    <div className="recruit-field">
-                      <label className="recruit-label">الاسم بالإنجليزية</label>
+                    </label>
+                    <label className="recruit-field">
+                      <span className="recruit-label">الاسم بالإنجليزية</span>
                       <input
                         dir="ltr"
                         className="recruit-input"
@@ -963,11 +963,11 @@ export default function RecruitmentAdminPanel({
                           }))
                         }
                       />
-                    </div>
-                    <div className="recruit-field">
-                      <label className="recruit-label">
+                    </label>
+                    <label className="recruit-field">
+                      <span className="recruit-label">
                         نسبة العمولة الافتراضية % (اتركه فارغًا لاتباع شرائح الفصل)
-                      </label>
+                      </span>
                       <input
                         type="number"
                         step="0.01"
@@ -986,11 +986,11 @@ export default function RecruitmentAdminPanel({
                           }))
                         }
                       />
-                    </div>
-                    <div className="recruit-field">
-                      <label className="recruit-label">
+                    </label>
+                    <label className="recruit-field">
+                      <span className="recruit-label">
                         خصم الكود الافتراضي % (اختياري)
-                      </label>
+                      </span>
                       <input
                         type="number"
                         step="0.01"
@@ -1009,9 +1009,9 @@ export default function RecruitmentAdminPanel({
                           }))
                         }
                       />
-                    </div>
-                    <div className="recruit-field">
-                      <label className="recruit-label">المسؤوليات (سطر لكل بند)</label>
+                    </label>
+                    <label className="recruit-field">
+                      <span className="recruit-label">المسؤوليات (سطر لكل بند)</span>
                       <textarea
                         className="recruit-textarea"
                         disabled={!isSuperAdmin}
@@ -1026,9 +1026,9 @@ export default function RecruitmentAdminPanel({
                           }))
                         }
                       />
-                    </div>
-                    <div className="recruit-field">
-                      <label className="recruit-label">المكافآت المعتمدة (سطر لكل بند)</label>
+                    </label>
+                    <label className="recruit-field">
+                      <span className="recruit-label">المكافآت المعتمدة (سطر لكل بند)</span>
                       <textarea
                         className="recruit-textarea"
                         disabled={!isSuperAdmin}
@@ -1040,7 +1040,7 @@ export default function RecruitmentAdminPanel({
                           }))
                         }
                       />
-                    </div>
+                    </label>
                   </div>
                   {isSuperAdmin && (
                     <div style={{ marginTop: 12 }}>
@@ -1132,10 +1132,10 @@ export default function RecruitmentAdminPanel({
             </div>
 
             <div className="recruit-field-grid">
-              <div className="recruit-field">
-                <label className="recruit-label">
+              <label className="recruit-field">
+                <span className="recruit-label">
                   رسالة مدة الرد المتوقعة (عربي — اختياري)
-                </label>
+                </span>
                 <input
                   className="recruit-input"
                   disabled={!isSuperAdmin}
@@ -1148,11 +1148,11 @@ export default function RecruitmentAdminPanel({
                     }))
                   }
                 />
-              </div>
-              <div className="recruit-field">
-                <label className="recruit-label">
+              </label>
+              <label className="recruit-field">
+                <span className="recruit-label">
                   Expected Response Time Note (English — Optional)
-                </label>
+                </span>
                 <input
                   dir="ltr"
                   className="recruit-input"
@@ -1166,14 +1166,14 @@ export default function RecruitmentAdminPanel({
                     }))
                   }
                 />
-              </div>
+              </label>
             </div>
 
             <div className="recruit-field-grid">
-              <div className="recruit-field">
-                <label className="recruit-label">
+              <label className="recruit-field">
+                <span className="recruit-label">
                   إجابة سؤال «كيف تُحسب العمولات؟» (عربي)
-                </label>
+                </span>
                 <textarea
                   className="recruit-textarea"
                   disabled={!isSuperAdmin}
@@ -1185,11 +1185,11 @@ export default function RecruitmentAdminPanel({
                     }))
                   }
                 />
-              </div>
-              <div className="recruit-field">
-                <label className="recruit-label">
+              </label>
+              <label className="recruit-field">
+                <span className="recruit-label">
                   FAQ Answer: How are commissions calculated? (English)
-                </label>
+                </span>
                 <textarea
                   dir="ltr"
                   className="recruit-textarea"
@@ -1202,14 +1202,14 @@ export default function RecruitmentAdminPanel({
                     }))
                   }
                 />
-              </div>
+              </label>
             </div>
 
             <div className="recruit-field-grid">
-              <div className="recruit-field">
-                <label className="recruit-label">
+              <label className="recruit-field">
+                <span className="recruit-label">
                   إجابة سؤال «كيف ومتى تُصرف العمولات؟» (عربي)
-                </label>
+                </span>
                 <textarea
                   className="recruit-textarea"
                   disabled={!isSuperAdmin}
@@ -1221,11 +1221,11 @@ export default function RecruitmentAdminPanel({
                     }))
                   }
                 />
-              </div>
-              <div className="recruit-field">
-                <label className="recruit-label">
+              </label>
+              <label className="recruit-field">
+                <span className="recruit-label">
                   FAQ Answer: How and when are commissions paid? (English)
-                </label>
+                </span>
                 <textarea
                   dir="ltr"
                   className="recruit-textarea"
@@ -1238,13 +1238,13 @@ export default function RecruitmentAdminPanel({
                     }))
                   }
                 />
-              </div>
+              </label>
             </div>
 
-            <div className="recruit-field" style={{ maxWidth: 260 }}>
-              <label className="recruit-label">
+            <label className="recruit-field" style={{ maxWidth: 260 }}>
+              <span className="recruit-label">
                 مدة الاحتفاظ بالبيانات بالأيام (30 – 3650)
-              </label>
+              </span>
               <input
                 type="number"
                 min={30}
@@ -1259,7 +1259,7 @@ export default function RecruitmentAdminPanel({
                   }))
                 }
               />
-            </div>
+            </label>
 
             {isSuperAdmin && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>

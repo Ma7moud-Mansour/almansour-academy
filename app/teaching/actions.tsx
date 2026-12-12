@@ -151,22 +151,58 @@ export function Action({
         )}
       </form>
       {preview && (
-        <section className="campus-panel">
-          <h3>{preview.period} · المعاينة بالجنيه</h3>
-          <p>
-            تكلفة على المنصة {preview.overhead / 100} · مصروفات معلقة{" "}
-            {preview.drafts} · طلبات بلا رسوم موثقة{" "}
-            {preview.missing.join(", ") || "—"}
-          </p>
-          {preview.lines.map((l) => (
-            <p key={l.receipt}>
-              طلب {l.receipt} · محاضر {l.teacher} · مصروف {l.expenses / 100} ·
-              العمولة {l.commission / 100} · المستحق {l.earnings / 100} ·
-              التحصيل {l.cash / 100} · رسوم الدفع {l.fees / 100} · السفير{" "}
-              {l.ambassador / 100} · تعديل التمويل{" "}
-              {(l.subsidy + l.referral_shift) / 100} · العجز {l.loss / 100}
-            </p>
-          ))}
+        <section className="teaching-preview">
+          <h3 style={{ margin: 0 }}>{preview.period} · المعاينة بالجنيه</h3>
+          <div className="teaching-preview-stats">
+            <div className="teaching-preview-stat">
+              <small>تكلفة على المنصة</small>
+              <strong>{preview.overhead / 100} ج.م</strong>
+            </div>
+            <div className="teaching-preview-stat">
+              <small>مصروفات معلقة</small>
+              <strong>{preview.drafts}</strong>
+            </div>
+            <div className="teaching-preview-stat">
+              <small>طلبات بلا رسوم موثقة</small>
+              <strong>{preview.missing.join(", ") || "لا يوجد"}</strong>
+            </div>
+          </div>
+          {preview.lines.length > 0 && (
+            <div className="campus-table" tabIndex={0}>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">الطلب</th>
+                    <th scope="col">المحاضر</th>
+                    <th scope="col">التحصيل</th>
+                    <th scope="col">رسوم الدفع</th>
+                    <th scope="col">السفير</th>
+                    <th scope="col">المصروف</th>
+                    <th scope="col">العمولة</th>
+                    <th scope="col">المستحق</th>
+                    <th scope="col">تعديل التمويل</th>
+                    <th scope="col">العجز</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {preview.lines.map((l) => (
+                    <tr key={l.receipt}>
+                      <td>#{l.receipt}</td>
+                      <td>#{l.teacher}</td>
+                      <td>{l.cash / 100}</td>
+                      <td>{l.fees / 100}</td>
+                      <td>{l.ambassador / 100}</td>
+                      <td>{l.expenses / 100}</td>
+                      <td>{l.commission / 100}</td>
+                      <td><strong>{l.earnings / 100}</strong></td>
+                      <td>{(l.subsidy + l.referral_shift) / 100}</td>
+                      <td>{l.loss / 100}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {preview.ready ? (
             <Action
               admin
@@ -182,7 +218,9 @@ export function Action({
               </label>
             </Action>
           ) : (
-            <p>يلزم انتهاء الشهر ومراجعة كل المدخلات قبل الإقفال.</p>
+            <p className="campus-empty">
+              يلزم انتهاء الشهر ومراجعة كل المدخلات قبل الإقفال.
+            </p>
           )}
         </section>
       )}

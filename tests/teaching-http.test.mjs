@@ -580,6 +580,28 @@ test(
       assert.equal((await read()).history[0].status, "expired");
     }
     assert.deepEqual(problems, []);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(origin + "/control");
+    await page.locator(".control-menu-button").click();
+    await page.locator('.control-navigation a[href="/control/ambassadors/applications"]').click();
+    await page.locator(".recruit-admin-table").first().waitFor();
+    assert.equal(await page.locator(".recruit-admin > .campus-tabs a:visible").count(), 5);
+    assert.equal(await page.locator('.control-navigation [aria-current="page"]').count(), 1);
+    for (const width of [320, 375, 930, 1366]) {
+      await page.setViewportSize({ width, height: 800 });
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2),
+        "Recruitment dashboard overflow at " + width,
+      );
+    }
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(origin + "/control/teaching?lang=en");
+    await page.locator(".teaching-mobile-nav summary").click();
+    await page.locator('.teaching-mobile-links a[href*="tab=people"]').click();
+    await page.waitForURL(/tab=people/);
+    await page.locator(".teaching-clear-link").click();
+    await page.waitForURL("**/control/teaching?tab=people&lang=en");
+    await page.setViewportSize({ width: 1366, height: 880 });
     await db`insert into campus_orders(student_id,course_id,base,discount,due,status,expires,created_at) values(2,${course.id},50000,0,50000,'pending',now()-interval '1 hour',now()-interval '25 hours')`;
     await page.waitForLoadState("networkidle");
     await page.goto(origin + "/control/ambassadors?tab=orders");

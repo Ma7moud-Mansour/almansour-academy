@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import type { AdminRole } from "../admin-auth";
 
-type IconName = "dashboard" | "students" | "ambassadors" | "courses" | "assignments" | "quizzes" | "grading" | "announcements" | "reviews" | "content" | "team" | "audit" | "logout";
+type IconName = "dashboard" | "students" | "ambassadors" | "recruitment" | "teaching" | "courses" | "assignments" | "quizzes" | "grading" | "announcements" | "reviews" | "content" | "team" | "audit" | "logout";
 type NavItem = { href: string; label: string; icon: IconName; roles?: AdminRole[] };
 type NavGroup = { label: string; items: NavItem[] };
 
@@ -21,19 +21,21 @@ const navigation: NavGroup[] = [
     { href: "/control/quizzes", label: "الاختبارات", icon: "quizzes" },
     { href: "/control/grading", label: "التصحيح والنتائج", icon: "grading", roles: graderRoles },
   ] },
-  { label: "المستخدمون", items: [
-    { href: "/control/teaching", label: "المحاضرون والتسويات", icon: "team", roles: ["super_admin"] },
-    { href: "/control/ambassadors", label: "برنامج السفراء", icon: "ambassadors", roles: managerRoles },
-    { href: "/control/ambassadors/applications", label: "طلبات توظيف السفراء", icon: "ambassadors", roles: managerRoles },
+  { label: "المحاضرون والمالية", items: [
+    { href: "/control/teaching", label: "المحاضرون والتسويات", icon: "teaching", roles: ["super_admin"] },
+  ] },
+  { label: "السفراء والطلاب", items: [
     { href: "/control/students", label: "الطلاب والاشتراكات", icon: "students", roles: managerRoles },
-    { href: "/control/team", label: "فريق الإدارة", icon: "team", roles: ["super_admin"] },
+    { href: "/control/ambassadors", label: "برنامج السفراء", icon: "ambassadors", roles: managerRoles },
+    { href: "/control/ambassadors/applications", label: "طلبات توظيف السفراء", icon: "recruitment", roles: managerRoles },
   ] },
   { label: "التواصل والموقع", items: [
     { href: "/control/announcements", label: "الإعلانات", icon: "announcements" },
     { href: "/control/reviews", label: "تقييمات الكورسات", icon: "reviews", roles: publicContentRoles },
     { href: "/control/content", label: "محتوى الموقع", icon: "content", roles: publicContentRoles },
   ] },
-  { label: "النظام", items: [
+  { label: "الإدارة والرقابة", items: [
+    { href: "/control/team", label: "فريق الإدارة", icon: "team", roles: ["super_admin"] },
     { href: "/control/audit", label: "سجل العمليات", icon: "audit", roles: managerRoles },
   ] },
 ];
@@ -61,7 +63,7 @@ export default function AdminShell({ admin, children }: {
   const initials = admin.fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("");
 
   return <div className="control-shell" dir="rtl">
-    <aside className={`control-sidebar${open ? " is-open" : ""}`}>
+    <aside id="control-sidebar" className={`control-sidebar${open ? " is-open" : ""}`}>
       <div className="control-brand-row">
         <Link href="/control" className="control-brand" onClick={() => setOpen(false)}>
           <span>م</span>
@@ -74,7 +76,7 @@ export default function AdminShell({ admin, children }: {
         {visibleGroups.map((group) => <section key={group.label}>
           <small>{group.label}</small>
           {group.items.map((item) => {
-            const active = item.href === "/control" ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const active = item === current;
             return <Link key={item.href} href={item.href} className={active ? "active" : ""} aria-current={active ? "page" : undefined} onClick={() => setOpen(false)}>
               <ControlIcon name={item.icon} />
               <span>{item.label}</span>
@@ -95,8 +97,12 @@ export default function AdminShell({ admin, children }: {
     <section className="control-workspace">
       <header className="control-topbar">
         <div className="control-topbar-title">
-          <button type="button" className="control-menu-button" onClick={() => setOpen(true)} aria-label="فتح القائمة"><span /><span /><span /></button>
-          <div><small>لوحة التحكم</small><b>{current?.label ?? "الإدارة"}</b></div>
+          <button type="button" className="control-menu-button" onClick={() => setOpen(true)} aria-label="فتح القائمة" aria-controls="control-sidebar" aria-expanded={open}><span /><span /><span /></button>
+          <div className="control-breadcrumb">
+            <Link href="/control">لوحة التحكم</Link>
+            <span aria-hidden="true">/</span>
+            <b>{current?.label ?? "الإدارة"}</b>
+          </div>
         </div>
         <div className="control-topbar-actions">
           <span className="control-status"><i /> النظام يعمل</span>
@@ -113,6 +119,8 @@ function ControlIcon({ name }: { name: IconName }) {
     dashboard: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,
     students: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></>,
     ambassadors: <><circle cx="12" cy="8" r="5"/><path d="M8.5 12.8 7 21l5-2.5L17 21l-1.5-8.2"/></>,
+    recruitment: <><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/></>,
+    teaching: <><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></>,
     courses: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></>,
     assignments: <><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></>,
     quizzes: <><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 1 1 5.83 1c0 2-3 2-3 4"/><path d="M12 18h.01"/></>,
