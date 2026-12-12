@@ -150,7 +150,15 @@ test(
     assert.ok(data.invite, data.error);
     assert.equal(data.emailed, true);
     assert.deepEqual(messages()[0].to, [invite.email]);
-    assert.ok(messages()[0].html.includes(data.invite));
+    const invitation = messages()[0];
+    assert.equal(invitation.subject, "دعوة للانضمام إلى فريق التدريس في أكاديمية المنصور");
+    assert.ok(invitation.html.includes("/almansour-logo.webp"));
+    assert.ok(invitation.html.includes(invite.name));
+    const links = [...invitation.html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(links.length, 2);
+    assert.equal(links[0], links[1]);
+    assert.ok(links[0].endsWith(data.invite));
+    assert.ok(!invitation.html.replaceAll(links[0], "").includes(data.invite));
     assert.ok(messages()[0].text.includes(data.invite));
     assert.equal(
       (await api({ action: "export", tab: "people" }, student)).status,

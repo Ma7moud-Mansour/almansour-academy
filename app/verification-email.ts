@@ -42,23 +42,49 @@ export async function sendInstructorInvitation(email: string, name: string, link
   const expiry = new Intl.DateTimeFormat("ar-EG", {
     dateStyle: "long", timeStyle: "short", timeZone: "Africa/Cairo",
   }).format(new Date(expiresAt));
-  const subject = "دعوتك للتدريس في أكاديمية المنصور";
+  const subject = "دعوة للانضمام إلى فريق التدريس في أكاديمية المنصور";
+  const greeting = `مرحبًا بك، ${name}`;
+  const welcome = "يسرّنا دعوتك للانضمام إلى فريق المحاضرين في أكاديمية المنصور. نتطلّع إلى أن تشارك طلابنا خبرتك من خلال دوراتك على المنصة.";
+  const heading = "كيف تُفعّل حساب المحاضر؟";
   const steps = [
     "افتح الدعوة وراجع اتفاق التدريس.",
-    "أكمل بياناتك واختر كلمة مرور. لو عندك حساب على المنصة، استخدم كلمة مروره الحالية.",
-    "أدخل رمز التحقق اللي هيوصلك على نفس البريد عشان تدخل لوحة المحاضر مباشرة.",
+    "أكمل بياناتك واختر كلمة مرور. إذا كان لديك حساب بهذا البريد، استخدم كلمة مرورك الحالية.",
+    "أدخل رمز التحقق الذي سنرسله إلى هذا البريد لتنتقل مباشرةً إلى لوحة المحاضر.",
   ];
-  const footer = `الدعوة شخصية وصالحة لحد ${expiry} بتوقيت القاهرة. ما تشاركش الرابط مع أي شخص.`;
+  const footer = "هذه الدعوة خاصة بك. يُرجى عدم مشاركة الرابط.";
   const url = escapeHtml(link);
-  const html = `<!doctype html><html lang="ar" dir="rtl"><body style="background:#f4f6fb;font-family:Arial,sans-serif;color:#14213d">
-    <div style="max-width:560px;margin:24px auto;background:white;padding:28px;border-radius:16px;line-height:1.8">
-      <h1 style="font-size:22px">${subject}</h1><p>أهلاً ${escapeHtml(name)}،</p>
-      <ol>${steps.map(step => `<li>${step}</li>`).join("")}</ol>
-      <a href="${url}" style="display:inline-block;background:#163d77;color:white;text-decoration:none;padding:12px 24px;border-radius:8px">فتح دعوة التدريس</a>
-      <p>${footer}</p><p>لو الزر ما اشتغلش، انسخ الرابط بالكامل وافتحه في المتصفح.</p>
-      <div dir="ltr" style="word-break:break-all;font-size:13px">${url}</div>
+  const logo = escapeHtml(new URL("/almansour-logo.webp", link).href);
+  const numbers = ["١", "٢", "٣"];
+  const html = `<!doctype html><html lang="ar" dir="rtl"><head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>@media(max-width:520px){.content{padding:20px!important;font-size:15px!important}h1{font-size:22px!important}.expiry{display:block}}</style>
+    </head><body style="margin:0;background:#f1f4f8;padding:16px 8px">
+    <div dir="rtl" style="max-width:600px;margin:auto;background:#fff;border:1px solid #dde5ef;border-radius:18px;text-align:center;color:#263e60;font:16px/1.8 'Segoe UI',Tahoma,Arial,sans-serif">
+      <div style="padding:22px"><img width="160" src="${logo}" alt="أكاديمية المنصور" style="display:block;margin:auto"></div>
+      <div style="background-color:#082759;background-image:radial-gradient(circle at left center,#ffffff16 0 7%,transparent 7% 9%,#ffffff0a 9% 12%,transparent 12%),radial-gradient(circle at right center,#ffffff16 0 7%,transparent 7% 9%,#ffffff0a 9% 12%,transparent 12%);padding:22px 10px 26px">
+        <b style="color:#ffc15e;font-size:15px">دعوة شخصية للتدريس</b>
+        <h1 style="margin:4px 0 0;color:#fff;font-size:27px;line-height:1.45">انضم إلى فريق أكاديمية المنصور</h1>
+      </div>
+      <div class="content" style="padding:24px 38px 22px;text-align:right">
+        <h2 style="margin:0;font-size:20px;color:#082759">${escapeHtml(greeting)}</h2>
+        <p style="margin:6px 0 18px">${welcome}</p>
+        <div style="border-top:1px solid #e4e9f0;padding-top:14px"><b>${heading}</b></div>
+        <table role="presentation" width="100%" dir="rtl" cellpadding="0" cellspacing="0" style="font:inherit;color:inherit;text-align:right">
+          ${steps.map((step, i) => `<tr>
+            <td width="40" valign="top" style="padding-top:9px"><div style="width:28px;border-radius:50%;background:#fff2dc;color:#904700;text-align:center;font-weight:bold;line-height:28px">${numbers[i]}</div></td>
+            <td style="padding-top:9px">${step}</td></tr>`).join("")}
+        </table>
+        <a href="${url}" style="display:block;margin:24px 0 12px;background:#082759;color:#fff;font-size:18px;font-weight:bold;line-height:50px;text-align:center;text-decoration:none;border-radius:10px;border-bottom:4px solid #ec950e">فتح دعوة التدريس</a>
+        <div style="text-align:center;font-size:14px;color:#52647c">تنتهي صلاحية الدعوة في <strong class="expiry" style="color:#082759">${expiry} بتوقيت القاهرة</strong><br>${footer}</div>
+      </div>
+      <div style="background:#f8fafc;border-radius:0 0 18px 18px;border-top:1px solid #e5eaf1;padding:14px;font-size:14px;color:#52647c">
+        إذا لم يعمل الزر، <a href="${url}" style="color:#164e90">افتح الدعوة من هنا</a>.
+        <div style="font-size:13px;margin-top:4px"><b style="color:#082759">إدارة أكاديمية المنصور</b> &nbsp; · &nbsp; elmansour.online</div>
+      </div>
     </div></body></html>`;
-  return sendCodeEmail(email, subject, html, [subject, `أهلاً ${name}،`, ...steps, link, footer].join("\n\n"), AbortSignal.timeout(10000));
+  const text = [subject, greeting, welcome, heading, ...steps.map((step, i) => `${numbers[i]}. ${step}`),
+    link, `تنتهي صلاحية الدعوة في ${expiry} بتوقيت القاهرة`, footer, "إدارة أكاديمية المنصور"].join("\n\n");
+  return sendCodeEmail(email, subject, html, text, AbortSignal.timeout(10000));
 }
 
 export async function sendInstructorCode(email: string, name: string, code: string) {
