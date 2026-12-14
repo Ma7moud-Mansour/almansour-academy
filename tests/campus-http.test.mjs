@@ -539,10 +539,13 @@ test(
               { name: cookieName, value: cookieValue, url: origin },
             ]);
             await page.goto(origin + "/ambassador/dashboard?lang=en");
+            await page
+              .getByText("Balance and conversion details", { exact: true })
+              .click();
             await page.getByText("Click conversion", { exact: true }).waitFor();
             await checkAccessibility();
             assert.match(
-              await page.locator(".campus-metrics").innerText(),
+              await page.locator("details .campus-metrics").innerText(),
               /100.0%/,
             );
             for (const width of [360, 768, 1366]) {

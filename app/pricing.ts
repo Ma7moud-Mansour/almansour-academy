@@ -11,22 +11,30 @@ type PriceInput = {
 export function calculatePrice(input: PriceInput, now = new Date()) {
   const originalPrice = Math.max(0, Math.round(input.pricePiasters));
   const discountValue = Math.max(0, Math.round(input.discountValue ?? 0));
-  const startsAt = input.discountStartsAt ? new Date(input.discountStartsAt) : null;
+  const startsAt = input.discountStartsAt
+    ? new Date(input.discountStartsAt)
+    : null;
   const endsAt = input.discountEndsAt ? new Date(input.discountEndsAt) : null;
   const discountActive = Boolean(
     input.discountType &&
-    discountValue > 0 &&
-    (!startsAt || startsAt <= now) &&
-    (!endsAt || endsAt > now),
+      discountValue > 0 &&
+      (!startsAt || startsAt <= now) &&
+      (!endsAt || endsAt > now),
   );
 
   if (!discountActive) {
-    return { originalPrice, finalPrice: originalPrice, discountAmount: 0, discountActive: false };
+    return {
+      originalPrice,
+      finalPrice: originalPrice,
+      discountAmount: 0,
+      discountActive: false,
+    };
   }
 
-  const discountAmount = input.discountType === "percentage"
-    ? Math.round(originalPrice * Math.min(discountValue, 100) / 100)
-    : Math.min(discountValue, originalPrice);
+  const discountAmount =
+    input.discountType === "percentage"
+      ? Math.round((originalPrice * Math.min(discountValue, 100)) / 100)
+      : Math.min(discountValue, originalPrice);
   return {
     originalPrice,
     finalPrice: Math.max(0, originalPrice - discountAmount),
@@ -44,6 +52,6 @@ export function formatEgp(pricePiasters: number) {
   return new Intl.NumberFormat("ar-EG", {
     style: "currency",
     currency: "EGP",
-    minimumFractionDigits: pricePiasters % 100 === 0 ? 0 : 2,
+    minimumFractionDigits: 2,
   }).format(pricePiasters / 100);
 }

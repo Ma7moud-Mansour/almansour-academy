@@ -1,3 +1,4 @@
+import { reportOptions } from "@/app/teaching/report-options";
 import ProfilePanel from "@/app/teaching/profile-panel";
 import "@/app/teaching/portal.css";
 import Link from "next/link";
@@ -13,14 +14,26 @@ export default async function InstructorProfile({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ lang?: string; tab?:string; page?:string }>;
+  searchParams: Promise<{ lang?: string; tab?: string; page?: string }>;
 }) {
   const admin = await requireControlAdmin(["super_admin"]);
   const raw = (await params).id;
   const id = Number(raw);
   if (!/^[1-9]\d{0,9}$/.test(raw) || id > 2147483647) notFound();
-  const en = (await searchParams).lang === "en";
-  if((await searchParams).tab==="public") return <ProfilePanel actor={{admin:admin.id}} teacher={id} en={en} page={(await searchParams).page}/>;
+  const query = await searchParams;
+  const filters = reportOptions("people", true, query);
+  const back = new URLSearchParams(filters);
+  const en = query.lang === "en";
+  if ((await searchParams).tab === "public")
+    return (
+      <ProfilePanel
+        actor={{ admin: admin.id }}
+        teacher={id}
+        en={en}
+        from={back.toString()}
+        page={(query as { history?: string }).history}
+      />
+    );
   const lang = en ? "en" : "ar";
   const t = (ar: string, english: string) => (en ? english : ar);
   const href = (tab: string) =>
@@ -38,7 +51,7 @@ export default async function InstructorProfile({
     "isolation level repeatable read",
     async (tx) => {
       const [p] =
-        await tx`select p.id,p.name,p.email,p.bio,p.status,p.destination,p.can_edit,p.accepted,p.agreement,p.expires,p.student,
+        await tx`select exists(select from teaching_directory d where d.teacher=p.id) live,p.id,p.name,p.email,p.bio,p.status,p.destination,p.can_edit,p.accepted,p.agreement,p.expires,p.student,
  (select notice from teaching_terms where teacher=p.id and id::text=p.agreement) accepted_notice,
  p.expires<=now() expired,coalesce(a.phone,u.phone) phone,coalesce(a.faculty,u.faculty) faculty,coalesce(a.university,u.university) university,
  coalesce(a.email_verified_at,u.email_verified_at) verified,coalesce(a.last_login_at,u.last_login_at) last_login,
@@ -135,11 +148,15 @@ export default async function InstructorProfile({
   return (
     <article className={s.profile} dir={en ? "ltr" : "rtl"} lang={lang}>
       <nav>
-        <Link href={`/control/teaching?tab=people&lang=${lang}`}>
+        <Link href={`/control/teaching?tab=people&${back}`}>
           {t("→ كل المحاضرين", "← All instructors")}
         </Link>
-        <Link href={`?tab=public&lang=${lang}`}>{t("الملف الشخصي العام","Public Profile")}</Link>
-        <Link href={`?lang=${en ? "ar" : "en"}`}>
+        <Link href={`?tab=public&${back}`}>
+          {t("الملف الشخصي العام", "Public Profile")}
+        </Link>
+        <Link
+          href={`?${new URLSearchParams({ ...filters, lang: en ? "ar" : "en" })}`}
+        >
           {en ? "العربية" : "English"}
         </Link>
       </nav>
@@ -161,9 +178,24 @@ export default async function InstructorProfile({
         </div>
         <strong className={s.status}>{label(status)}</strong>
       </div>
+      <nav>
+        <a href="#account">{t("الحساب", "Account")}</a>
+        <Link href={"?tab=public&" + back}>
+          {p.live
+            ? t("ملف منشور", "Live profile")
+            : t("ملف غير ظاهر", "Private profile")}
+        </Link>
+        <a href="#courses">{t("الكورسات", "Courses")}</a>
+        <a href="#money">{t("المال", "Finance")}</a>
+        <a href="#history">{t("التاريخ", "History")}</a>
+      </nav>
       <div className={s.tiles}>
         {[
-          [t("الكورسات", "Courses"), p.courses, "courses"],
+          [
+            t("صافي المبيعات لكل الفترات", "All-time net sales"),
+            money(f.net),
+            "sales",
+          ],
           [
             t("طلاب نشطون أو أتموا الكورس", "Active or completed learners"),
             p.learners,
@@ -180,14 +212,17 @@ export default async function InstructorProfile({
             "wallet",
           ],
         ].map(([key, value, tab]) => (
-          <Link key={tab} href={href(tab)}>
+          <Link
+            key={tab}
+            href={href(tab) + (tab === "requests" ? "&status=pending" : "")}
+          >
             <small>{key}</small>
             <strong>{value}</strong>
           </Link>
         ))}
       </div>
       <div className={s.grid}>
-        <section>
+        <section id="account">
           <h2>{t("بيانات المحاضر", "Instructor details")}</h2>
           {p.bio && <p className={s.note}>{p.bio}</p>}
           {facts([
@@ -230,7 +265,9 @@ export default async function InstructorProfile({
               <p className={s.note}>{g.notice}</p>
               {p.accepted_notice && p.agreement !== String(g.id) && (
                 <details>
-                  <summary>{t("نص الاتفاق عند التفعيل", "Original agreement text")}</summary>
+                  <summary>
+                    {t("نص الاتفاق عند التفعيل", "Original agreement text")}
+                  </summary>
                   <p className={s.note}>{p.accepted_notice}</p>
                 </details>
               )}
@@ -257,7 +294,7 @@ export default async function InstructorProfile({
             empty
           )}
         </section>
-        <section>
+        <section id="money">
           {heading(t("المبيعات طوال الفترة", "Lifetime sales"), "sales")}
           {facts([
             [t("الطلبات المؤكدة", "Verified orders"), String(f.orders)],
@@ -294,7 +331,7 @@ export default async function InstructorProfile({
             {t("تفاصيل التسويات والخصومات", "Settlement details")}
           </Link>
         </section>
-        <section className={s.wide}>
+        <section id="courses" className={s.wide}>
           {heading(t("أحدث الكورسات", "Latest courses"), "courses")}
           {data.courses.length
             ? data.courses.map((c) => (
@@ -355,7 +392,7 @@ export default async function InstructorProfile({
               ))
             : empty}
         </section>
-        <section className={s.wide}>
+        <section id="history" className={s.wide}>
           <h2>{t("آخر أحداث الحساب", "Recent account activity")}</h2>
           {data.events.length
             ? data.events.map((r, i) => (

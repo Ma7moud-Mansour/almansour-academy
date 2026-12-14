@@ -3,8 +3,20 @@ import { integer, field, requireValue } from "../campus/rules.ts";
 import { profile, curriculum, type Actor } from "./service.ts";
 import { month } from "./finance.ts";
 import { split, type Sale } from "./money.ts";
-export const size = 25;
-export async function report(tx: Tx, a: Actor, q: Record<string, unknown>) {
+import {
+  reportOptions,
+  reportPage,
+  pageSize as size,
+} from "./report-options.ts";
+export async function report(tx: Tx, a: Actor, raw: Record<string, unknown>) {
+  const tab = String(raw.tab || "overview");
+  const data = await query(tx, a, {
+    ...reportOptions(tab, !!a.admin, raw),
+    tab,
+  });
+  return { ...data, ...reportPage(data.rows) };
+}
+async function query(tx: Tx, a: Actor, q: Record<string, unknown>) {
   const admin = !!a.admin;
   const me = admin ? null : await profile(tx, a);
   const teacher: number | null = me
@@ -22,7 +34,7 @@ export async function report(tx: Tx, a: Actor, q: Record<string, unknown>) {
   const scope = tx`(${teacher}::int is null or teacher=${teacher}) and (${course}::int is null or course=${course})`;
   const dates = tx`(${period}::text is null or period=${period})`;
   const owner = tx`(${teacher}::int is null or teacher=${teacher})`;
-  const limit = tx`limit ${size} offset ${offset}`;
+  const limit = tx`limit ${size + 1} offset ${offset}`;
   if (tab === "cash")
     return {
       rows: await tx`with movement as (
@@ -69,13 +81,14 @@ export async function report(tx: Tx, a: Actor, q: Record<string, unknown>) {
     };
     const trend =
       await tx`with sales as (select period,sum(due) due,sum(refunded) refunded,sum(net) net,count(*) orders from teaching_report where ${scope} and ${dates} group by period),
-      settlements as (select period,sum(commission-subsidy-referral_shift-loss) profit from teaching_lines join (select receipt,course from teaching_sales)s using(receipt) where ${scope} and ${dates} group by period),
+      settlements as (select period,sum(earnings) earnings,sum(commission-subsidy-referral_shift-loss) profit from teaching_lines join (select receipt,course from teaching_sales)s using(receipt) where ${scope} and ${dates} group by period),
       costs as (select period,overhead from teaching_closings where ${!!platform} and ${dates})
-      select period,due,refunded,net,orders,case when profit is not null or overhead is not null then coalesce(profit,0)-coalesce(overhead,0) end profit from sales full join settlements using(period) full join costs using(period) order by period desc ${limit}`;
+      select period,due,refunded,net,orders,earnings,case when profit is not null or overhead is not null then coalesce(profit,0)-coalesce(overhead,0) end profit from sales full join settlements using(period) full join costs using(period) order by period desc ${limit}`;
     return { rows: trend, summary };
   }
   if (tab === "courses")
     return {
+      me: me ? { id: me.id } : null,
       rows: await tx`select m.course,m.teacher,c.title,m.version,m.selling,c.price_piasters price,c.description,c.requirements,c.tag,c.thumbnail_url thumbnail,s.*
  from teaching_courses m join courses c on c.id=m.course left join lateral
  (select count(*) orders,count(distinct student_id) students,sum(gross) gross,sum(discount) discount,sum(net) net,sum(refunded) refunded,count(promo_code) uses,sum(ambassador) ambassador,sum(earnings) earnings from teaching_report r where r.course=m.course and ${dates})s on true
@@ -88,15 +101,16 @@ export async function report(tx: Tx, a: Actor, q: Record<string, unknown>) {
     };
   if (tab === "requests")
     return {
-      rows: await tx`select r.id,r.course,teacher,r.kind,r.status,r.version,r.reason,r.feedback,r.created,r.reviewed,r.previous,r.proposal from teaching_requests r join teaching_courses using(course) where ${scope} and (${status}='' or r.status=${status}) and r.status<>'cancelled' and (not ${admin} or r.status<>'draft') order by r.created desc ${limit}`,
+      me: me ? { id: me.id } : null,
+      rows: await tx`select r.id,r.course,(select title from courses where id=r.course) title,(select name from teaching_profiles where id=teacher) instructor_name,teacher,r.kind,r.status,r.version,teaching_courses.version current_version,(select price_piasters from courses where id=r.course) current_price,r.reason,r.feedback,r.created,r.reviewed,r.previous,r.proposal from teaching_requests r join teaching_courses using(course) where ${scope} and (${status}='' or r.status=${status}) and (${field(q.kind, 20, false)}='' or r.kind=${field(q.kind, 20, false)}) and r.status<>'cancelled' and (not ${admin} or r.status<>'draft') order by r.created desc ${limit}`,
     };
   if (tab === "students")
     return {
-      rows: await tx`select course,teacher,e.id enrollment,e.status,round(e.progress_percent::numeric,1) progress,e.enrolled_at from enrollments e join teaching_courses on course=e.course_id where ${scope} and (${status}='' or e.status::text=${status}) order by e.id desc ${limit}`,
+      rows: await tx`select course,(select title from courses where id=course) title,teacher,e.id enrollment,e.status,round(e.progress_percent::numeric,1) progress,e.enrolled_at from enrollments e join teaching_courses on course=e.course_id where ${scope} and (${status}='' or e.status::text=${status}) order by e.id desc ${limit}`,
     };
   if (tab === "sales") {
     const rows =
-      await tx`select receipt,course,title,teacher,period,verified,status,gross,discount,due,refunded,net,promo_code,promo_discount,original_commission,funding,referral,referral_rate,ambassador_id,ambassador,rate,fees,expenses,earnings,profit,terms,version,settled_cash from teaching_report where ${scope} and ${dates} and (${status}='' or status=${status}) and concat_ws(' ',receipt,title,promo_code) ilike ${search} order by receipt desc ${limit}`;
+      await tx`select receipt,course,title,teacher,period,verified,status,gross,discount,due,refunded,net,promo_code,promo_discount,original_commission,funding,referral,referral_rate,ambassador_id,ambassador,rate,fees,expenses,earnings,profit,terms,version,settled_cash from teaching_report where ${scope} and ${dates} and (${status}='' or status=${status}) and concat_ws(' ',receipt,title,promo_code) ilike ${search} order by ${q.sort === "net" ? tx`net desc nulls last,` : q.sort === "date" ? tx`verified desc,` : tx``} receipt desc ${limit}`;
     return {
       rows: rows.map((r) => {
         let estimate = null;
@@ -134,7 +148,7 @@ export async function report(tx: Tx, a: Actor, q: Record<string, unknown>) {
   if (tab === "attribution")
     return {
       rows: await tx`select course,teacher,promo_code,ambassador_id,count(*) uses,count(*) filter(where net>0) retained,sum(gross) gross,sum(discount) discount,sum(refunded) refunded,sum(net) net,sum(ambassador) ambassador,sum(earnings) earnings
-    from teaching_report where ${scope} and ${dates} and promo_code ilike ${search} group by course,teacher,promo_code,ambassador_id order by course,promo_code ${limit}`,
+    from teaching_report where ${scope} and ${dates} and promo_code ilike ${search} group by course,teacher,promo_code,ambassador_id order by course,promo_code,ambassador_id,teacher ${limit}`,
     };
   if (tab === "terms")
     return {
@@ -143,32 +157,33 @@ export async function report(tx: Tx, a: Actor, q: Record<string, unknown>) {
     };
   if (tab === "wallet")
     return {
-      rows: await tx`select * from teaching_wallet where ${owner} and ${dates} order by period desc,teacher ${limit}`,
+      rows: await tx`select w.*,${admin ? tx`p.name,p.destination` : tx`p.name`} from teaching_wallet w join teaching_profiles p on p.id=w.teacher where ${owner} and ${dates} order by period desc,teacher ${limit}`,
     };
   if (tab === "payouts")
     return {
-      rows: await tx`select id,teacher,period,amount,destination,status,reference,created,updated from teaching_payouts where ${owner} and ${dates} order by id desc ${limit}`,
+      rows: await tx`select id,teacher,(select name from teaching_profiles where id=teacher) name,period,amount,destination,status,reference,created,updated from teaching_payouts where ${owner} and ${dates} and (${status}='' or status=${status}) order by id desc ${limit}`,
     };
   if (tab === "lines")
     return {
-      rows: await tx`select l.*,s.course,s.terms from teaching_lines l join teaching_sales s using(receipt) where ${scope} and ${dates} order by period desc,receipt ${limit}`,
+      rows: await tx`select l.*,s.course,s.terms from teaching_lines l join teaching_sales s using(receipt) where ${scope} and ${dates} ${q.receipt ? tx`and l.receipt=${integer(q.receipt)}` : tx``} order by period desc,receipt ${limit}`,
     };
   requireValue(admin, "Unauthorized");
   if (tab === "people")
     return {
-      rows: await tx`select p.id,p.name,json_build_object('status',coalesce(b.status,'none'),'live',d.teacher is not null,'featured',spt.featured,'priority',coalesce(spt.priority,100),'completion',coalesce(b.completion,0),'updated',spt.updated) publication,p.email,p.status,p.accepted,p.agreement,p.can_edit,p.destination,r.rate,r.shared,r.budget,
+      rows: await tx`select p.id,p.name,json_build_object('status',coalesce(b.status,'none'),'live',d.teacher is not null,'featured',spt.featured,'priority',coalesce(spt.priority,100),'completion',coalesce(b.completion,0),'updated',spt.updated) publication,p.email,p.status,p.accepted,p.agreement,p.can_edit,p.destination,r.rate,r.shared,r.budget,r.referral,
+(select count(*) from teaching_requests a join teaching_courses c using(course) where c.teacher=p.id and a.status='pending') pending,
  (select count(*) from teaching_courses where teacher=p.id) courses,
  (select sum(balance) from teaching_wallet where teacher=p.id) balance,
  (select max(updated) from teaching_payouts where teacher=p.id and status='paid') latest,s.*
- from teaching_profiles p join lateral(select rate,shared,budget from teaching_terms where teacher=p.id order by starts desc limit 1)r on true
+ from teaching_profiles p join lateral(select rate,shared,budget,referral from teaching_terms where teacher=p.id order by starts desc limit 1)r on true
  left join teaching_public spt on spt.teacher=p.id
  left join teaching_directory d on d.teacher=p.id
  left join lateral(select status,completion from teaching_bios where teacher=p.id order by id desc limit 1)b on true
  left join lateral(select sum(net) net,count(distinct student_id) students from teaching_report where teacher=p.id and ${dates})s on true
- where (${teacher}::int is null or p.id=${teacher}) and (case ${field(q.publication,20,false)}::text
+ where (${teacher}::int is null or p.id=${teacher}) and (case ${field(q.publication, 20, false)}::text
  when '' then true when 'live' then d.teacher is not null when 'private' then d.teacher is null when 'featured' then spt.featured
- else coalesce(b.status,'none')=${field(q.publication,20,false)} end)
- and concat_ws(' ',p.email,p.name) ilike ${search} and (${status}='' or p.status=${status}) order by p.id desc ${limit}`,
+ else coalesce(b.status,'none')=${field(q.publication, 20, false)} end)
+ and concat_ws(' ',p.email,p.name) ilike ${search} and (${status}='' or p.status=${status}) order by ${q.sort === "net" ? tx`s.net desc nulls last,` : q.sort === "status" ? tx`p.status,` : tx``} p.id desc ${limit}`,
     };
   if (tab === "legacy")
     return {
@@ -176,7 +191,7 @@ export async function report(tx: Tx, a: Actor, q: Record<string, unknown>) {
     };
   if (tab === "expenses")
     return {
-      rows: await tx`select e.*,r.actor,r.reason,r.created reversed_at from teaching_expenses e left join teaching_cost_reversals r on r.expense=e.id where ${dates} order by id desc ${limit}`,
+      rows: await tx`select e.*,r.actor,r.reason,r.created reversed_at from teaching_expenses e left join teaching_cost_reversals r on r.expense=e.id where ${dates} and (${status}='' or (${status}='draft' and e.approver is null and not e.void)) order by e.id desc ${limit}`,
     };
   if (tab === "closing")
     return {
@@ -184,14 +199,14 @@ export async function report(tx: Tx, a: Actor, q: Record<string, unknown>) {
     };
   if (tab === "reconcile")
     return {
-      rows: await tx`select r.receipt,r.course,r.teacher,r.period,o.reference,r.due,r.refunded,r.fees,r.net,r.settled_cash,r.ambassador,
+      rows: await tx`select * from (select r.receipt,r.course,r.teacher,r.period,o.reference,r.due,r.refunded,r.fees,r.net,r.settled_cash,r.ambassador,
      case when r.fees is null then 'missing_fee'
        when r.refunded<>(select coalesce(sum(amount),0) from campus_refunds where order_id=r.receipt) then 'refund_mismatch'
        when r.ambassador<>coalesce((select sum(pending+available) from campus_ledger where order_id=r.receipt),0) then 'referral_mismatch'
        when r.settled_cash is null then 'open'
        when r.net<>r.settled_cash or r.fees<>(select sum(fees) from teaching_lines where receipt=r.receipt) then 'adjustment'
        else 'balanced' end reconciliation
-     from teaching_report r join campus_orders o on o.id=r.receipt where ${scope} and ${dates} and concat_ws(' ',o.reference,r.receipt) ilike ${search} order by r.receipt desc ${limit}`,
+     from teaching_report r join campus_orders o on o.id=r.receipt where ${scope} and ${dates} and concat_ws(' ',o.reference,r.receipt) ilike ${search} ) checks where (${status}='' or reconciliation=${status}) order by receipt desc ${limit}`,
     };
   if (tab === "fees")
     return {

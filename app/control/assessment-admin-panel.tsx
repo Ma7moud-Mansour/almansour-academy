@@ -26,20 +26,31 @@ export default function AssessmentAdminPanel({ kind }: { kind:Kind }) {
   const endpoint = `/api/admin/${kind === "assignment" ? "assignments" : "quizzes"}`;
   const [courses,setCourses]=useState<Course[]>([]),[modules,setModules]=useState<Module[]>([]),[lessons,setLessons]=useState<Lesson[]>([]);
   const [assessments,setAssessments]=useState<Assessment[]>([]),[questions,setQuestions]=useState<Question[]>([]),[options,setOptions]=useState<Option[]>([]);
+  const [loaded,setLoaded]=useState(false),[loading,setLoading]=useState(true),[loadError,setLoadError]=useState("");
   const [editing,setEditing]=useState<Editing|null>(null),[pendingDelete,setPendingDelete]=useState<{target:"assessment"|"question";id:number}|null>(null),[message,setMessage]=useState("");
 
   const load=useCallback(async()=>{
-    const [contentResponse,assessmentResponse]=await Promise.all([fetch("/api/admin/courses",{cache:"no-store"}),fetch(endpoint,{cache:"no-store"})]);
-    const content=await contentResponse.json() as {courses?:Course[];modules?:Module[];lessons?:Lesson[];error?:string};
-    const data=await assessmentResponse.json() as {assignments?:Assessment[];quizzes?:Assessment[];questions?:Question[];options?:Option[];error?:string};
-    if(!contentResponse.ok||!assessmentResponse.ok)throw new Error(content.error||data.error||`تعذر تحميل ${plural}`);
-    setCourses(content.courses??[]);setModules(content.modules??[]);setLessons(content.lessons??[]);
-    setAssessments(kind==="assignment"?data.assignments??[]:data.quizzes??[]);setQuestions(data.questions??[]);setOptions(data.options??[]);setMessage("");
+    setLoading(true);
+    setLoadError("");
+    try{
+      const [contentResponse,assessmentResponse]=await Promise.all([fetch("/api/admin/courses",{cache:"no-store"}),fetch(endpoint,{cache:"no-store"})]);
+      const content=await contentResponse.json() as {courses?:Course[];modules?:Module[];lessons?:Lesson[];error?:string};
+      const data=await assessmentResponse.json() as {assignments?:Assessment[];quizzes?:Assessment[];questions?:Question[];options?:Option[];error?:string};
+      if(!contentResponse.ok||!assessmentResponse.ok)throw new Error(content.error||data.error||`تعذر تحميل ${plural}`);
+      setCourses(content.courses??[]);setModules(content.modules??[]);setLessons(content.lessons??[]);
+      setAssessments(kind==="assignment"?data.assignments??[]:data.quizzes??[]);setQuestions(data.questions??[]);setOptions(data.options??[]);
+      setLoaded(true);
+    }catch(error){
+      setLoadError(error instanceof Error?error.message:`تعذر تحميل ${plural}. راجع الاتصال وأعد المحاولة.`);
+    }finally{
+      setLoading(false);
+    }
   },[endpoint,kind,plural]);
 
   useEffect(()=>{ // eslint-disable-next-line react-hooks/set-state-in-effect
-    load().catch(error=>setMessage(error instanceof Error?error.message:"تعذر التحميل"));
+    void load();
   },[load]);
+  const ready=loaded&&!loading&&!loadError;
 
   async function save(event:FormEvent<HTMLFormElement>,extra?:Record<string,unknown>){
     event.preventDefault();if(!editing)return;
@@ -74,9 +85,11 @@ export default function AssessmentAdminPanel({ kind }: { kind:Kind }) {
     const courseModule=modules.find(row=>row.id===item.moduleId);return courseModule?`وحدة: ${courseModule.title}`:"الكورس بالكامل";
   }
 
-  return <section className="admin-section assignments-admin" id={kind==="assignment"?"assignments":"quizzes"}>
+  return <section className="admin-section assignments-admin" id={kind==="assignment"?"assignments":"quizzes"} aria-busy={loading}>
+    {loading&&<p role="status">{loaded?`جارٍ تحديث ${plural}…`:`جارٍ تحميل ${plural}…`}</p>}
+    {loadError&&<p role="alert">{loadError} {loaded&&"تظهر آخر نتيجة متاحة."} <button type="button" onClick={()=>void load()}>إعادة المحاولة</button></p>}
     {message&&<div className="admin-message">{message}</div>}
-    <div className="admin-section-head"><div><small>{assessments.length} عنصر</small><h2>{plural}</h2></div></div>
+    <div className="admin-section-head"><div>{ready&&<small>{assessments.length} عنصر</small>}<h2>{plural}</h2></div></div>
     <div className="assignment-tree">{courses.map(course=><article className="assignment-month" key={course.id}>
       <header><div><b>{course.title}</b><small>{course.published?"منشور":"مسودة"}</small></div><button className="add-question" onClick={()=>setEditing({resource:"assessment",courseId:course.id})}>+ {singular}</button></header>
       {assessments.filter(item=>item.courseId===course.id).map(item=><div className="assignment-row" key={item.id}>
@@ -85,7 +98,7 @@ export default function AssessmentAdminPanel({ kind }: { kind:Kind }) {
         <div className="admin-actions"><button onClick={()=>setEditing({resource:"assessment",courseId:course.id,item})}>تعديل</button><button className="danger" onClick={()=>remove("assessment",item.id)}>حذف</button></div>
       </div>)}
     </article>)}</div>
-    {!courses.length&&<div className="student-empty"><h3>أضف كورسًا أولًا قبل إنشاء {plural}</h3></div>}
+    {ready&&!courses.length&&<div className="student-empty"><h3>أضف كورسًا أولًا قبل إنشاء {plural}</h3></div>}
     {editing?.resource==="assessment"&&<AssessmentModal kind={kind} editing={editing} courses={courses} modules={modules} lessons={lessons} close={()=>setEditing(null)} save={save}/>}
     {editing?.resource==="question"&&<QuestionModal editing={editing} currentOptions={options.filter(option=>option.questionId===editing.item?.id)} close={()=>setEditing(null)} save={save}/>}
     <ConfirmDialog

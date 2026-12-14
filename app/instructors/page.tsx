@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import SiteHeader from "../site-header";
 import SiteFooter from "../site-footer";
 import { getStudent } from "../student-session";
 import { directory, filters, pageSize } from "./data";
-import FieldSelect from "./field-select";
+import FieldSelect, { ReturnFocus } from "./field-select";
 import { PersonCard } from "./person";
 import s from "./people.module.css";
 
@@ -51,8 +52,32 @@ export default async function Directory({ searchParams }: Props) {
     if (n > 1) search.set("page", String(n));
     return "/instructors" + (search.size ? "?" + search : "");
   }
+  const last = Math.max(1, Math.ceil(total / pageSize));
+  if (page > last) redirect(href(last));
+  const position =
+    total > pageSize ? (
+      <span>
+        {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} / {total}{" "}
+        · {t("صفحة", "Page")} {page} / {last}
+      </span>
+    ) : null;
+  const pager =
+    total > pageSize ? (
+      <nav
+        className={s.pager}
+        aria-label={t("التنقل بين الصفحات", "Pagination")}
+      >
+        {page > 1 && (
+          <Link href={href(page - 1)}>{t("السابق", "Previous")}</Link>
+        )}
+        {position}
+        {page < last && (
+          <Link href={href(page + 1)}>{t("التالي", "Next")}</Link>
+        )}
+      </nav>
+    ) : null;
   const gridClass =
-    items.length > 0 && items.length <= 2
+    available > 0 && available <= 2
       ? `${s.grid} ${s.gridCompact}`
       : s.grid;
 
@@ -67,14 +92,14 @@ export default async function Directory({ searchParams }: Props) {
       <section className={s.directoryHero}>
         <div className={`container ${s.directoryHeroInner}`}>
           <div>
-            <span className={s.heroKicker}>
-              {t("وراء كل خطوة في رحلتك", "THE MINDS BEHIND YOUR SUCCESS")}
-            </span>
+            <Link className={s.switchLang} href={href(page, !en)}>
+              {en ? "العربية" : "English"}
+            </Link>
             <h1>{t("تعرّف على محاضري المنصور", "Meet Your Instructors")}</h1>
             <p>
               {t(
-                "نخبة من المحاضرين يجمعون بين المعرفة الأكاديمية والخبرة العملية لمساعدتك على التعلم والتطور وتحقيق أهدافك.",
-                "Learn from instructors who combine academic knowledge with practical experience to help you reach your goals.",
+                "راجع فريق الأكاديمية الملفات المعروضة. اختر تخصصك وتعرّف على خبرة محاضرك.",
+                "Explore teaching experience and specializations in academy-reviewed profiles.",
               )}
             </p>
             {(available > 0 || q) && (
@@ -99,34 +124,6 @@ export default async function Directory({ searchParams }: Props) {
               </form>
             )}
           </div>
-
-          <aside
-            className={s.heroHighlights}
-            aria-label={t("إحصائيات المحاضرين", "Instructor highlights")}
-          >
-            <div className={s.heroStatBox}>
-              <strong>{available}</strong>
-              <span>{t("محاضر معتمد", "Verified instructors")}</span>
-            </div>
-            <div className={s.heroStatBox}>
-              <strong>{fields.length}</strong>
-              <span>{t("تخصصات ومسارات", "Teaching fields")}</span>
-            </div>
-            <div className={s.heroStatWide}>
-              <i aria-hidden="true">
-                <svg viewBox="0 0 24 24">
-                  <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-                  <path d="M6 12v5c3 2 9 2 12 0v-5" />
-                </svg>
-              </i>
-              <span>
-                {t(
-                  "كل محاضر يراجع ملفه وكورساته فريق الأكاديمية لضمان محتوى منظم ونتائج حقيقية للطلاب.",
-                  "Every instructor profile and course is reviewed by the academy team for structured, measurable learning.",
-                )}
-              </span>
-            </div>
-          </aside>
         </div>
       </section>
 
@@ -160,13 +157,19 @@ export default async function Directory({ searchParams }: Props) {
                 {t("مسح الفلاتر", "Reset filters")}
               </Link>
             )}
-            <Link href={href(page, !en)}>{en ? "العربية" : "English"}</Link>
+            {pager}
           </div>
         </div>
 
+        <ReturnFocus />
         <div className={gridClass}>
           {items.map((person) => (
-            <PersonCard key={person.slug} person={person} en={en} />
+            <PersonCard
+              key={person.slug}
+              person={person}
+              en={en}
+              query={href(page).split("?")[1]}
+            />
           ))}
         </div>
 
@@ -188,16 +191,7 @@ export default async function Directory({ searchParams }: Props) {
           </div>
         )}
 
-        {(page > 1 || page * pageSize < total) && (
-          <nav className={s.pager} aria-label={t("التنقل بين الصفحات", "Pagination")}>
-            {page > 1 && (
-              <Link href={href(page - 1)}>{t("السابق", "Previous")}</Link>
-            )}
-            {page * pageSize < total && (
-              <Link href={href(page + 1)}>{t("التالي", "Next")}</Link>
-            )}
-          </nav>
-        )}
+        {pager}
       </section>
 
       <SiteFooter en={en} />

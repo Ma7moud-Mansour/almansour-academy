@@ -88,7 +88,12 @@ export default function RecruitmentAdminPanel({
   activeTab: string;
   overview: OverviewData;
   items: ApplicationListItem[];
-  pagination: { page: number; pageSize: number; total: number; totalPages: number };
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
   filters: {
     search: string;
     university: string;
@@ -125,7 +130,30 @@ export default function RecruitmentAdminPanel({
   });
   const [purgeConfirmOpen, setPurgeConfirmOpen] = useState(false);
 
-  // University form state
+  const [schoolSearch, setSchoolSearch] = useState(""),
+    [schoolPage, setSchoolPage] = useState(1),
+    [editingSchool, setEditingSchool] = useState(false);
+  const matches = universities.filter((u) =>
+    [u.name, u.nameEn, u.governorate]
+      .join(" ")
+      .toLowerCase()
+      .includes(schoolSearch.trim().toLowerCase()),
+  );
+  const pages = Math.max(1, Math.ceil(matches.length / 10)),
+    current = Math.min(pages, schoolPage);
+  function openSchool(u?: UniversityDirectoryItem) {
+    setEditingSchool(!!u);
+    setUniForm({
+      name: u?.name ?? "",
+      nameEn: u?.nameEn ?? "",
+      category: u?.category ?? "public",
+      governorate: u?.governorate ?? "",
+      faculties: u?.faculties.join("، ") ?? "",
+      active: u?.active ?? true,
+    });
+    requestAnimationFrame(() => document.getElementById("u-name")?.focus());
+  }
+
   const [uniForm, setUniForm] = useState({
     name: "",
     nameEn: "",
@@ -203,8 +231,10 @@ export default function RecruitmentAdminPanel({
   const exportQuery = new URLSearchParams();
   if (filters.search) exportQuery.set("search", filters.search);
   if (filters.university) exportQuery.set("university", filters.university);
-  if (filters.academicYear) exportQuery.set("academicYear", filters.academicYear);
-  if (filters.hasExperience) exportQuery.set("hasExperience", filters.hasExperience);
+  if (filters.academicYear)
+    exportQuery.set("academicYear", filters.academicYear);
+  if (filters.hasExperience)
+    exportQuery.set("hasExperience", filters.hasExperience);
   if (filters.status) exportQuery.set("status", filters.status);
   if (filters.dateFrom) exportQuery.set("dateFrom", filters.dateFrom);
   if (filters.dateTo) exportQuery.set("dateTo", filters.dateTo);
@@ -280,6 +310,7 @@ export default function RecruitmentAdminPanel({
         return;
       }
       setStatusMessage("تم حفظ الجامعة والكليات بنجاح.");
+      setEditingSchool(false);
       setUniForm({
         name: "",
         nameEn: "",
@@ -414,7 +445,15 @@ export default function RecruitmentAdminPanel({
             <section className="recruit-admin-panel">
               <h3>الطلبات حسب الجامعة (الأعلى)</h3>
               {overview.byUniversity.length ? (
-                <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
+                <ul
+                  style={{
+                    listStyle: "none",
+                    padding: 0,
+                    margin: 0,
+                    display: "grid",
+                    gap: 8,
+                  }}
+                >
                   {overview.byUniversity.slice(0, 8).map((u) => (
                     <li
                       key={u.universityName}
@@ -432,14 +471,24 @@ export default function RecruitmentAdminPanel({
                   ))}
                 </ul>
               ) : (
-                <p style={{ color: "var(--ink-soft)", fontSize: 14 }}>لا توجد بيانات بعد.</p>
+                <p style={{ color: "var(--ink-soft)", fontSize: 14 }}>
+                  لا توجد بيانات بعد.
+                </p>
               )}
             </section>
 
             <section className="recruit-admin-panel">
               <h3>الطلبات حسب السنة الدراسية</h3>
               {overview.byAcademicYear.length ? (
-                <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
+                <ul
+                  style={{
+                    listStyle: "none",
+                    padding: 0,
+                    margin: 0,
+                    display: "grid",
+                    gap: 8,
+                  }}
+                >
                   {overview.byAcademicYear.map((yr) => (
                     <li
                       key={yr.academicYear}
@@ -457,7 +506,9 @@ export default function RecruitmentAdminPanel({
                   ))}
                 </ul>
               ) : (
-                <p style={{ color: "var(--ink-soft)", fontSize: 14 }}>لا توجد بيانات بعد.</p>
+                <p style={{ color: "var(--ink-soft)", fontSize: 14 }}>
+                  لا توجد بيانات بعد.
+                </p>
               )}
             </section>
 
@@ -465,7 +516,10 @@ export default function RecruitmentAdminPanel({
               <h3>الطلبات خلال آخر 30 يومًا</h3>
               {overview.overTime.length ? (
                 <>
-                  <div className="recruit-chart-bars" aria-label="تطور الطلبات اليومي">
+                  <div
+                    className="recruit-chart-bars"
+                    aria-label="تطور الطلبات اليومي"
+                  >
                     {overview.overTime.map((pt) => (
                       <div
                         key={pt.day}
@@ -478,11 +532,14 @@ export default function RecruitmentAdminPanel({
                     ))}
                   </div>
                   <small style={{ color: "var(--ink-soft)" }}>
-                    {overview.overTime[0]?.day} — {overview.overTime.at(-1)?.day}
+                    {overview.overTime[0]?.day} —{" "}
+                    {overview.overTime.at(-1)?.day}
                   </small>
                 </>
               ) : (
-                <p style={{ color: "var(--ink-soft)", fontSize: 14 }}>لا توجد طلبات خلال آخر 30 يومًا.</p>
+                <p style={{ color: "var(--ink-soft)", fontSize: 14 }}>
+                  لا توجد طلبات خلال آخر 30 يومًا.
+                </p>
               )}
             </section>
           </div>
@@ -658,7 +715,11 @@ export default function RecruitmentAdminPanel({
               </div>
 
               <div style={{ display: "flex", gap: 8 }}>
-                <button type="submit" className="recruit-btn" style={{ minHeight: 42 }}>
+                <button
+                  type="submit"
+                  className="recruit-btn"
+                  style={{ minHeight: 42 }}
+                >
                   تطبيق الفلاتر
                 </button>
                 <Link
@@ -671,32 +732,27 @@ export default function RecruitmentAdminPanel({
               </div>
             </form>
 
-            {/* Applications Table */}
-            <div className="recruit-admin-table-wrap">
-              <table className="recruit-admin-table">
-                <thead>
-                  <tr>
-                    <th>المتقدم والمرجع</th>
-                    <th>الجامعة</th>
-                    <th>الكلية</th>
-                    <th>السنة</th>
-                    <th>الوصول التقريبي</th>
-                    <th>خبرة</th>
-                    <th>التقييم</th>
-                    <th>الحالة</th>
-                    <th>تاريخ التقديم</th>
-                    <th>إجراء</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.length === 0 ? (
+            {!items.length ? (
+              <p role="status">لا توجد طلبات مطابقة للبحث الحالي.</p>
+            ) : (
+              <div className="recruit-admin-table-wrap">
+                <table className="recruit-admin-table">
+                  <thead>
                     <tr>
-                      <td colSpan={10} style={{ textAlign: "center", padding: 28, color: "var(--ink-soft)" }}>
-                        لا توجد طلبات مطابقة للبحث الحالي.
-                      </td>
+                      <th>المتقدم والمرجع</th>
+                      <th>الجامعة</th>
+                      <th>الكلية</th>
+                      <th>السنة</th>
+                      <th>الوصول التقريبي</th>
+                      <th>خبرة</th>
+                      <th>التقييم</th>
+                      <th>الحالة</th>
+                      <th>تاريخ التقديم</th>
+                      <th>إجراء</th>
                     </tr>
-                  ) : (
-                    items.map((item) => {
+                  </thead>
+                  <tbody>
+                    {items.map((item) => {
                       const statusMeta = STATUS_LABELS[item.status];
                       const classMeta =
                         CLASSIFICATION_LABELS[item.classification] ??
@@ -704,33 +760,47 @@ export default function RecruitmentAdminPanel({
                       return (
                         <tr key={item.id}>
                           <td>
-                            <strong style={{ display: "block" }}>{item.fullName}</strong>
-                            <small dir="ltr" style={{ color: "var(--ink-soft)" }}>
+                            <strong style={{ display: "block" }}>
+                              {item.fullName}
+                            </strong>
+                            <small
+                              dir="ltr"
+                              style={{ color: "var(--ink-soft)" }}
+                            >
                               {item.referenceCode}
                             </small>
                           </td>
                           <td>{item.universityName}</td>
                           <td>{item.faculty}</td>
-                          <td>{labelForAcademicYear(item.academicYear, "ar")}</td>
+                          <td>
+                            {labelForAcademicYear(item.academicYear, "ar")}
+                          </td>
                           <td>{labelForReach(item.estimatedReach, "ar")}</td>
                           <td>{item.hasExperience ? "نعم" : "لا"}</td>
                           <td>
                             <strong style={{ display: "block" }}>
                               {item.totalScore} / 100
                             </strong>
-                            <span className={`recruit-badge tone-${classMeta.tone}`}>
+                            <span
+                              className={`recruit-badge tone-${classMeta.tone}`}
+                            >
                               {classMeta.ar}
                             </span>
                           </td>
                           <td>
-                            <span className={`recruit-badge tone-${statusMeta.tone}`}>
+                            <span
+                              className={`recruit-badge tone-${statusMeta.tone}`}
+                            >
                               {statusMeta.ar}
                             </span>
                           </td>
                           <td>
-                            {new Date(item.submittedAt).toLocaleDateString("ar-EG", {
-                              timeZone: "Africa/Cairo",
-                            })}
+                            {new Date(item.submittedAt).toLocaleDateString(
+                              "ar-EG",
+                              {
+                                timeZone: "Africa/Cairo",
+                              },
+                            )}
                           </td>
                           <td>
                             <Link
@@ -742,11 +812,11 @@ export default function RecruitmentAdminPanel({
                           </td>
                         </tr>
                       );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
             {/* Pagination */}
             {pagination.totalPages > 1 && (
@@ -757,7 +827,8 @@ export default function RecruitmentAdminPanel({
                   </Link>
                 )}
                 <span style={{ fontSize: 13, fontWeight: 700 }}>
-                  صفحة {pagination.page} من {pagination.totalPages} ({pagination.total} طلب)
+                  صفحة {pagination.page} من {pagination.totalPages} (
+                  {pagination.total} طلب)
                 </span>
                 {pagination.page < pagination.totalPages && (
                   <Link href={buildQueryUrl({ page: pagination.page + 1 })}>
@@ -774,7 +845,26 @@ export default function RecruitmentAdminPanel({
       {activeTab === "universities" && (
         <div className="recruit-admin-split">
           <section className="recruit-admin-panel">
-            <h2>دليل الجامعات والمعاهد المصرية ({universities.length})</h2>
+            <h2 id="directory">
+              دليل الجامعات والمعاهد المصرية ({universities.length})
+            </h2>
+            <div className="queue-tools">
+              <button className="recruit-btn" onClick={() => openSchool()}>
+                إضافة جامعة
+              </button>
+              <label>
+                بحث بالجامعة أو المحافظة{" "}
+                <input
+                  type="search"
+                  value={schoolSearch}
+                  onChange={(e) => {
+                    setSchoolPage(1);
+                    setSchoolSearch(e.target.value);
+                  }}
+                />
+              </label>
+            </div>
+            {!matches.length && <p role="status">لا توجد جامعات مطابقة.</p>}
             <div className="recruit-admin-table-wrap">
               <table className="recruit-admin-table">
                 <thead>
@@ -787,23 +877,40 @@ export default function RecruitmentAdminPanel({
                   </tr>
                 </thead>
                 <tbody>
-                  {universities.map((u) => (
+                  {matches.slice((current - 1) * 10, current * 10).map((u) => (
                     <tr key={u.id}>
                       <td>
                         <strong>{u.name}</strong>
+                        <button
+                          type="button"
+                          className="recruit-btn-subtle"
+                          aria-label={"تعديل " + u.name}
+                          onClick={() => openSchool(u)}
+                        >
+                          تعديل
+                        </button>
                         {u.nameEn && (
-                          <small style={{ display: "block", color: "var(--ink-soft)" }}>
+                          <small
+                            style={{
+                              display: "block",
+                              color: "var(--ink-soft)",
+                            }}
+                          >
                             {u.nameEn}
                           </small>
                         )}
                       </td>
                       <td>
-                        {UNIVERSITY_CATEGORIES.find((c) => c.value === u.category)?.ar ??
-                          u.category}
+                        {UNIVERSITY_CATEGORIES.find(
+                          (c) => c.value === u.category,
+                        )?.ar ?? u.category}
                       </td>
                       <td>{u.governorate || "—"}</td>
                       <td style={{ maxWidth: 320, fontSize: 13 }}>
-                        {u.faculties.join("، ")}
+                        <details>
+                          <summary>{u.faculties.length} كلية</summary>
+                          {u.faculties.join("، ")}
+                        </details>
                       </td>
                       <td>
                         <span
@@ -817,17 +924,37 @@ export default function RecruitmentAdminPanel({
                 </tbody>
               </table>
             </div>
+            <nav aria-label="صفحات الجامعات" className="queue-tools">
+              <button
+                disabled={current === 1}
+                onClick={() => setSchoolPage(current - 1)}
+              >
+                السابق
+              </button>
+              {current} / {pages}
+              <button
+                disabled={current === pages}
+                onClick={() => setSchoolPage(current + 1)}
+              >
+                التالي
+              </button>
+            </nav>
           </section>
-
           <section className="recruit-admin-panel">
-            <h2>إضافة أو تحديث جامعة</h2>
-            <form onSubmit={saveUniversity} style={{ display: "grid", gap: 12 }}>
+            <h2>{editingSchool ? "تعديل " + uniForm.name : "إضافة جامعة"}</h2>
+            <a href="#directory">العودة للقائمة</a>
+            <form
+              onSubmit={saveUniversity}
+              style={{ display: "grid", gap: 12 }}
+            >
               <div className="recruit-field">
                 <label className="recruit-label" htmlFor="u-name">
                   اسم الجامعة بالعربية *
                 </label>
                 <input
                   id="u-name"
+                  readOnly={editingSchool}
+                  style={{ scrollMarginTop: 150 }}
                   required
                   className="recruit-input"
                   value={uniForm.name}
@@ -919,21 +1046,28 @@ export default function RecruitmentAdminPanel({
       {activeTab === "levels" && (
         <section className="recruit-admin-panel">
           <h2>مستويات التدرّج للسفراء (قابلة للتخصيص من مدير المنصة)</h2>
-          <p style={{ color: "var(--ink-muted)", fontSize: 14, marginBottom: 18 }}>
-            لا توجد حدود ترقية ثابتة داخل الكود. جميع الترقيات تتطلب موافقة مدير المنصة (Super Admin).
+          <p
+            style={{
+              color: "var(--ink-muted)",
+              fontSize: 14,
+              marginBottom: 18,
+            }}
+          >
+            لا توجد حدود ترقية ثابتة داخل الكود. جميع الترقيات تتطلب موافقة مدير
+            المنصة (Super Admin).
           </p>
           <div style={{ display: "grid", gap: 18 }}>
             {levels.map((lvl) => {
               const draft = levelEdits[lvl.id];
               if (!draft) return null;
               return (
-                <div key={lvl.id} className="recruit-review-block">
-                  <div className="recruit-review-head">
+                <details key={lvl.id} className="recruit-review-block">
+                  <summary className="recruit-review-head">
                     <h3>
                       #{lvl.rankOrder} · {lvl.nameAr} ({lvl.nameEn})
                     </h3>
                     <span className="recruit-badge tone-info">{lvl.slug}</span>
-                  </div>
+                  </summary>
                   <div className="recruit-field-grid">
                     <label className="recruit-field">
                       <span className="recruit-label">الاسم بالعربية</span>
@@ -966,7 +1100,8 @@ export default function RecruitmentAdminPanel({
                     </label>
                     <label className="recruit-field">
                       <span className="recruit-label">
-                        نسبة العمولة الافتراضية % (اتركه فارغًا لاتباع شرائح الفصل)
+                        نسبة العمولة الافتراضية % (اتركه فارغًا لاتباع شرائح
+                        الفصل)
                       </span>
                       <input
                         type="number"
@@ -1011,7 +1146,9 @@ export default function RecruitmentAdminPanel({
                       />
                     </label>
                     <label className="recruit-field">
-                      <span className="recruit-label">المسؤوليات (سطر لكل بند)</span>
+                      <span className="recruit-label">
+                        المسؤوليات (سطر لكل بند)
+                      </span>
                       <textarea
                         className="recruit-textarea"
                         disabled={!isSuperAdmin}
@@ -1028,7 +1165,9 @@ export default function RecruitmentAdminPanel({
                       />
                     </label>
                     <label className="recruit-field">
-                      <span className="recruit-label">المكافآت المعتمدة (سطر لكل بند)</span>
+                      <span className="recruit-label">
+                        المكافآت المعتمدة (سطر لكل بند)
+                      </span>
                       <textarea
                         className="recruit-textarea"
                         disabled={!isSuperAdmin}
@@ -1054,7 +1193,7 @@ export default function RecruitmentAdminPanel({
                       </button>
                     </div>
                   )}
-                </div>
+                </details>
               );
             })}
           </div>
@@ -1064,13 +1203,19 @@ export default function RecruitmentAdminPanel({
       {/* TAB 4: Program Settings & Data Retention */}
       {activeTab === "settings" && (
         <section className="recruit-admin-panel">
-          <h2>إعدادات بوابة التوظيف والأسئلة المالية وسياسة الاحتفاظ بالبيانات</h2>
+          <h2>
+            إعدادات بوابة التوظيف والأسئلة المالية وسياسة الاحتفاظ بالبيانات
+          </h2>
           {!isSuperAdmin && (
             <div className="recruit-alert is-info">
-              تعديل إعدادات البرنامج وسياسة الاحتفاظ بالبيانات متاح لمدير المنصة (Super Admin) فقط.
+              تعديل إعدادات البرنامج وسياسة الاحتفاظ بالبيانات متاح لمدير المنصة
+              (Super Admin) فقط.
             </div>
           )}
-          <form onSubmit={saveSettings} style={{ display: "grid", gap: 16, maxWidth: 820 }}>
+          <form
+            onSubmit={saveSettings}
+            style={{ display: "grid", gap: 16, maxWidth: 820 }}
+          >
             <label className="recruit-agreement-item">
               <input
                 type="checkbox"

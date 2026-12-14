@@ -122,7 +122,7 @@ export default async function Page({
             {t("السابق", "Previous")}
           </Link>
         )}
-        {n >= 25 && (
+        {n > 25 && (
           <Link href={query + "&page=" + (page + 1)}>
             {t("التالي", "Next")}
           </Link>
@@ -144,9 +144,9 @@ export default async function Page({
   let content;
   if (tab === "people") {
     const [apps, profiles, directory] = await Promise.all([
-      db`select a.*,s.full_name,s.email from campus_applications a join students s on s.id=a.student_id where s.full_name ilike ${like} or s.email ilike ${like} order by a.created_at desc limit 25 offset ${offset}`,
-      db`select p.*,p.expires::date::text as expiry_date,s.full_name,array(select course_id from campus_code_courses where ambassador_id=p.student_id) courses,(select count(*) from campus_orders where ambassador_id=p.student_id and verified is not null and refunded<due) sales from campus_profiles p join students s on s.id=p.student_id where s.full_name ilike ${like} or p.code ilike ${like} order by student_id desc limit 25 offset ${offset}`,
-      db`select * from campus_universities order by name limit 25 offset ${offset}`,
+      db`select a.*,s.full_name,s.email from campus_applications a join students s on s.id=a.student_id where s.full_name ilike ${like} or s.email ilike ${like} order by a.created_at desc limit 26 offset ${offset}`,
+      db`select p.*,p.expires::date::text as expiry_date,s.full_name,array(select course_id from campus_code_courses where ambassador_id=p.student_id) courses,(select count(*) from campus_orders where ambassador_id=p.student_id and verified is not null and refunded<due) sales from campus_profiles p join students s on s.id=p.student_id where s.full_name ilike ${like} or p.code ilike ${like} order by student_id desc limit 26 offset ${offset}`,
+      db`select * from campus_universities order by name limit 26 offset ${offset}`,
     ]);
     content = (
       <>
@@ -157,7 +157,7 @@ export default async function Page({
         )}
         <h2>{t("طلبات الانضمام", "Applications")}</h2>
         {!apps.length && <p>{empty}</p>}
-        {apps.map((a) => (
+        {apps.slice(0, 25).map((a) => (
           <details key={a.student_id}>
             <summary>
               {a.full_name} · {localize(a.status, en)}
@@ -186,7 +186,7 @@ export default async function Page({
           </details>
         ))}
         <h2>{t("السفراء والأكواد", "Ambassadors and codes")}</h2>
-        {profiles.map((p) => (
+        {profiles.slice(0, 25).map((p) => (
           <article key={p.student_id}>
             <h3>
               #{p.student_id} · {p.full_name} · {p.sales} {t("مبيعات", "sales")}
@@ -272,17 +272,25 @@ export default async function Page({
             )}
           </>,
         )}
-        <Table
-          headers={[t("الجامعة", "University"), t("الكليات", "Faculties")]}
-          rows={directory.map((r) => [r.name, r.faculties.join(", ")])}
-          empty={empty}
-        />
+        <details>
+          <summary>
+            {t("دليل الجامعات المسجلة", "Registered universities")} (
+            {Math.min(25, directory.length)})
+          </summary>
+          <Table
+            headers={[t("الجامعة", "University"), t("الكليات", "Faculties")]}
+            rows={directory
+              .slice(0, 25)
+              .map((r) => [r.name, r.faculties.join(", ")])}
+            empty={empty}
+          />
+        </details>
         {pages(Math.max(apps.length, profiles.length, directory.length))}
       </>
     );
   } else if (tab === "orders") {
     const rows =
-      await db`select o.*,o.expires<=clock_timestamp() expired,c.title,s.full_name,coalesce(o.promo_code,p.code) as code from campus_orders o join courses c on c.id=o.course_id join students s on s.id=o.student_id left join campus_profiles p on p.student_id=o.ambassador_id where s.full_name ilike ${like} or o.id::text=${term} or o.promo_code ilike ${like} or c.title ilike ${like} or p.code ilike ${like} order by o.id desc limit 25 offset ${offset}`;
+      await db`select o.*,o.expires<=clock_timestamp() expired,c.title,s.full_name,coalesce(o.promo_code,p.code) as code from campus_orders o join courses c on c.id=o.course_id join students s on s.id=o.student_id left join campus_profiles p on p.student_id=o.ambassador_id where s.full_name ilike ${like} or o.id::text=${term} or o.promo_code ilike ${like} or c.title ilike ${like} or p.code ilike ${like} order by o.id desc limit 26 offset ${offset}`;
     content = (
       <>
         <p>
@@ -301,7 +309,7 @@ export default async function Page({
             t("العمولة المبدئية", "Original commission"),
             t("الحالة والإجراء", "Status & action"),
           ]}
-          rows={rows.map((r) => [
+          rows={rows.slice(0, 25).map((r) => [
             r.id,
             r.full_name + " · " + r.title,
             r.code ?? "—",
@@ -354,8 +362,8 @@ export default async function Page({
     );
   } else if (tab === "wallet") {
     const [rows, entries] = await Promise.all([
-      db`select w.id,w.ambassador_id,w.method,w.mask,w.status,w.amount,w.reference,w.proof,p.code from campus_withdrawals w join campus_profiles p on p.student_id=w.ambassador_id where p.code ilike ${like} or w.id::text=${term} order by w.id desc limit 25 offset ${offset}`,
-      db`select l.*,p.code from campus_ledger l join campus_profiles p on p.student_id=l.ambassador_id where p.code ilike ${like} order by l.id desc limit 25 offset ${offset}`,
+      db`select w.id,w.ambassador_id,w.method,w.mask,w.status,w.amount,w.reference,w.proof,p.code from campus_withdrawals w join campus_profiles p on p.student_id=w.ambassador_id where p.code ilike ${like} or w.id::text=${term} order by w.id desc limit 26 offset ${offset}`,
+      db`select l.*,p.code from campus_ledger l join campus_profiles p on p.student_id=l.ambassador_id where p.code ilike ${like} order by l.id desc limit 26 offset ${offset}`,
     ]);
     content = (
       <>
@@ -382,7 +390,7 @@ export default async function Page({
             t("الحالة", "Status"),
             t("معالجة", "Review"),
           ]}
-          rows={rows.map((w) => [
+          rows={rows.slice(0, 25).map((w) => [
             w.id,
             w.code,
             fmt(w.amount),
@@ -457,7 +465,7 @@ export default async function Page({
             t("محجوز", "Reserved"),
             t("مسحوب", "Withdrawn"),
           ]}
-          rows={entries.map((r) => [
+          rows={entries.slice(0, 25).map((r) => [
             r.id,
             r.code,
             localize(r.kind, en),
@@ -474,8 +482,8 @@ export default async function Page({
   } else if (tab === "policy") {
     const [[k], terms, courses] = await Promise.all([
       db`select * from campus_settings`,
-      db`select *, starts::date::text as start_date,ends::date::text as end_date from campus_semesters order by starts desc limit 25 offset ${offset}`,
-      db`select id,title from courses order by id limit 25 offset ${offset}`,
+      db`select *, starts::date::text as start_date,ends::date::text as end_date from campus_semesters order by starts desc limit 26 offset ${offset}`,
+      db`select id,title from courses order by id limit 26 offset ${offset}`,
     ]);
     function semesterForm(s?: (typeof terms)[number]) {
       const tiers: Tiers = s?.tiers ?? defaultTiers;
@@ -578,13 +586,13 @@ export default async function Page({
           true,
         )}
         {semesterForm()}
-        {terms.map((s) => (
+        {terms.slice(0, 25).map((s) => (
           <div key={s.id}>{semesterForm(s)}</div>
         ))}
         <h2>{t("دليل أرقام الكورسات", "Course ID directory")}</h2>
         <Table
           headers={["#", t("الكورس", "Course")]}
-          rows={courses.map((c) => [c.id, c.title])}
+          rows={courses.slice(0, 25).map((c) => [c.id, c.title])}
           empty={empty}
         />
         {pages(Math.max(terms.length, courses.length))}
@@ -592,11 +600,11 @@ export default async function Page({
     );
   } else if (tab === "resources") {
     const [assets, rewards, certs, outstanding] = await Promise.all([
-      db`select * from campus_assets where title ilike ${like} order by id desc limit 25 offset ${offset}`,
-      db`select * from campus_rewards order by id desc limit 25 offset ${offset}`,
-      db`select * from campus_certificates order by created_at desc limit 25 offset ${offset}`,
+      db`select * from campus_assets where title ilike ${like} order by id desc limit 26 offset ${offset}`,
+      db`select * from campus_rewards order by id desc limit 26 offset ${offset}`,
+      db`select * from campus_certificates order by created_at desc limit 26 offset ${offset}`,
       db`select a.id,a.title,a.bonus,a.promote,p.code from campus_awards a join campus_profiles p on p.student_id=a.ambassador_id
-        where a.fulfilled is null and (a.bonus>0 or a.promote) order by a.id limit 25 offset ${offset}`,
+        where a.fulfilled is null and (a.bonus>0 or a.promote) order by a.id limit 26 offset ${offset}`,
     ]);
     function asset(a?: (typeof assets)[number]) {
       return form(
@@ -704,7 +712,7 @@ export default async function Page({
     content = (
       <>
         {asset()}
-        {assets.map((a) => (
+        {assets.slice(0, 25).map((a) => (
           <div key={a.id}>
             {asset(a)}
             {form(
@@ -717,7 +725,7 @@ export default async function Page({
           </div>
         ))}
         {reward()}
-        {outstanding.map((a) => (
+        {outstanding.slice(0, 25).map((a) => (
           <div key={a.id}>
             {form(
               "fulfill",
@@ -740,7 +748,7 @@ export default async function Page({
             )}
           </div>
         ))}
-        {rewards.map((r) => (
+        {rewards.slice(0, 25).map((r) => (
           <div key={r.id}>{reward(r)}</div>
         ))}
         {form(
@@ -762,7 +770,7 @@ export default async function Page({
           {},
           true,
         )}
-        {certs.map((c) => (
+        {certs.slice(0, 25).map((c) => (
           <div key={c.id}>
             <Link href={"/ambassadors/verify/" + c.id}>
               {c.name} · {c.period}

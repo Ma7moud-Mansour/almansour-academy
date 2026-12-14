@@ -99,7 +99,7 @@ async function identity(tx: Tx, a: Actor, b: Body) {
     return profile(tx, a);
   }
   const [p] =
-    await tx`select p.id,p.name,p.bio,p.status from teaching_profiles p join admins a on a.id=${a.admin} and a.active and a.role='super_admin' where p.id=${integer(b.teacher)} for share of p,a`;
+    await tx`select p.id,p.name,p.bio,p.status,(p.account_id is not null or exists(select from students u where u.id=p.student and u.active and u.email_verified_at is not null)) verified from teaching_profiles p join admins a on a.id=${a.admin} and a.active and a.role='super_admin' where p.id=${integer(b.teacher)} for share of p,a`;
   requireValue(p, "Unknown instructor or unauthorized");
   return p;
 }
@@ -233,9 +233,9 @@ async function workspace(
   };
   const history = await tx<
     Revision[]
-  >`select id,status,content,feedback,submitted,reviewed,created,reviewer from teaching_bios where teacher=${teacher} order by id desc limit 20 offset ${offset}`;
+  >`select id,status,content,feedback,submitted,reviewed,created,reviewer from teaching_bios where teacher=${teacher} order by id desc limit 21 offset ${offset}`;
   const events = admin
-    ? await tx`select actor,action,detail,created from teaching_audit where entity=${String(teacher)} and action like 'public.%' order by id desc limit 20 offset ${offset}`
+    ? await tx`select actor,action,detail,created from teaching_audit where entity=${String(teacher)} and action like 'public.%' order by id desc limit 21 offset ${offset}`
     : [];
   const [stats] = s?.show_students
     ? await tx`select count(distinct e.student_id)::int students from teaching_listed_courses m join enrollments e on e.course_id=m.course and e.status in ('active','completed') and e.revoked_at is null where m.teacher=${teacher}`
@@ -246,6 +246,7 @@ async function workspace(
       Object.assign(options, { [k]: s[k] ?? "" });
   return {
     teacher,
+    active: p.status === "active" && p.verified !== false,
     admin,
     version: Number(s?.version ?? 0),
     options,
@@ -262,8 +263,9 @@ async function workspace(
     photo: photo(latest?.id),
     published: published?.content,
     publishedPhoto: photo(published?.id),
-    history,
-    events,
+    history: history.slice(0, 20),
+    events: events.slice(0, 20),
+    hasNext: history.length > 20 || events.length > 20,
   };
 }
 export type Workspace = Awaited<ReturnType<typeof workspace>>;

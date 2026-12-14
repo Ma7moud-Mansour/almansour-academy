@@ -113,7 +113,14 @@ export default async function CoursePage({ params }: Props) {
               <span>{course.level}</span>
               <span>{course.language}</span>
             </div>
-            {instructor ? <Byline person={instructor.person}/> : !course.instructorSlug && course.instructorName && <small>تقديم: {course.instructorName}</small>}
+            {instructor ? (
+              <Byline person={instructor.person} />
+            ) : (
+              !course.instructorSlug &&
+              course.instructorName && (
+                <small>تقديم: {course.instructorName}</small>
+              )
+            )}
           </div>
 
           <aside className="course-enroll-card" id="enroll-card">
@@ -149,7 +156,9 @@ export default async function CoursePage({ params }: Props) {
             ) : (
               <>
                 <div className="course-price">
-                  {price.discountActive && <s>{formatEgp(price.originalPrice)}</s>}
+                  {price.discountActive && (
+                    <s>{formatEgp(price.originalPrice)}</s>
+                  )}
                   <b>{formatEgp(price.finalPrice)}</b>
                 </div>
                 {enrolled ? (
@@ -262,9 +271,7 @@ export default async function CoursePage({ params }: Props) {
                 </details>
               ))}
             </div>
-            {!course.modules.length && (
-              <p>سيتم نشر خطة محتوى الكورس قريبًا.</p>
-            )}
+            {!course.modules.length && <p>سيتم نشر خطة محتوى الكورس قريبًا.</p>}
           </section>
 
           {course.reviews.length > 0 && (
@@ -297,6 +304,7 @@ export default async function CoursePage({ params }: Props) {
           {course.rating && <span>★ {course.rating.toFixed(1)} من 5</span>}
 
           <div className="course-side-price">
+            <small>السعر قبل كود الخصم</small>
             {price.discountActive && <s>{formatEgp(price.originalPrice)}</s>}
             <b>{formatEgp(price.finalPrice)}</b>
           </div>

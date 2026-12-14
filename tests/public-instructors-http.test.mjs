@@ -1,4 +1,5 @@
 import test from "node:test";
+import { checkUi } from "./ui-regression.mjs";
 import assert from "node:assert/strict";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -14,7 +15,7 @@ import { join } from "node:path";
 const maintenance = process.env.CAMPUS_TEST_DATABASE_URL;
 test(
   "public instructor lifecycle on production Next and disposable PostgreSQL",
-  { skip: !maintenance, timeout: 120000 },
+  { skip: !maintenance, timeout: 210000 },
   async (t) => {
     const url = new URL(maintenance);
     assert.ok(["localhost", "127.0.0.1"].includes(url.hostname));
@@ -95,6 +96,20 @@ test(
     await db`insert into teaching_courses(course,teacher,version,selling) select id,1,1,id<=2 from courses`;
     await db`insert into enrollments(student_id,course_id,status) values(5,1,'active'),(5,2,'completed'),(6,1,'cancelled'),(6,2,'suspended')`;
 
+    await t.test(
+      "mobile focus, reports, loading states, draft restore and recruitment CLS",
+      { skip: !process.env.CAMPUS_BROWSER_PATH },
+      async (t) => {
+        browser = await chromium.launch({
+          executablePath: process.env.CAMPUS_BROWSER_PATH,
+        });
+        try {
+          await checkUi({ browser, origin, get, student, owner, t });
+        } finally {
+          await browser.close();
+        }
+      },
+    );
     const action = async (body, cookie = student, expected = 200) => {
       const response = await get("/api/teaching", {
         method: "POST",
@@ -383,10 +398,27 @@ test(
         page.setDefaultTimeout(6000);
         await page.addInitScript({ path: "node_modules/axe-core/axe.min.js" });
         const problems = [];
-        for (const width of [320, 375, 768, 1024, 1180, 1366]) {
+        for (const width of [
+          320, 360, 375, 390, 768, 1024, 1180, 1366, 1440, 1920,
+        ]) {
           await page.setViewportSize({ width, height: 900 });
           await page.goto(origin + "/courses");
           if (width < 1180) await page.locator(".menu-btn").click();
+          if (width === 390) {
+            assert.equal(
+              await page.evaluate(() =>
+                document.activeElement.getAttribute("href"),
+              ),
+              "/",
+            );
+            await page.keyboard.press("Escape");
+            assert.ok(
+              await page
+                .locator(".menu-btn")
+                .evaluate((e) => e === document.activeElement),
+            );
+            await page.locator(".menu-btn").click();
+          }
           await page.locator(".nav-links a[href='/instructors']").click();
           await page
             .locator(".nav-links [aria-current=page][href='/instructors']")
@@ -421,6 +453,16 @@ test(
               ),
               id + " " + width,
             );
+            if (id === "directory" && [360, 1366].includes(width)) {
+              const y = await page
+                .locator("article h2")
+                .first()
+                .evaluate((el) => el.getBoundingClientRect().bottom);
+              assert.ok(
+                y < (width === 360 ? 800 : 768),
+                "Instructor name position " + width + " y=" + y,
+              );
+            }
             if (id === "directory" && width >= 1180)
               assert.ok(
                 await page.evaluate(() =>
@@ -454,10 +496,33 @@ test(
         await page.getByLabel("Specialization").selectOption("Engineering");
         await page.waitForURL("**field=Engineering");
         await page.getByText("Instructors · 1").waitFor();
+        await page
+          .getByRole("link", { name: /View Profile/ })
+          .first()
+          .click();
+        await page.getByRole("link", { name: /Back to results/ }).click();
+        await page.waitForURL(
+          (u) =>
+            u.searchParams.get("field") === "Engineering" &&
+            u.searchParams.get("lang") === "en" &&
+            u.hash === "#person-omar-test",
+        );
+        await page.locator("#person-omar-test:focus").waitFor();
         await page.getByRole("link", { name: "Reset filters" }).click();
         await page.getByText("Instructors · 4").waitFor();
         await page.goto(origin + "/instructor?tab=public&lang=en");
+        await page.waitForLoadState("networkidle");
         await page.locator("[name=intro]").fill("Proposed via browser");
+        await page.getByRole("button", { name: "Preview proposal" }).click();
+        await page
+          .getByRole("dialog")
+          .getByText("Proposed via browser", { exact: true })
+          .waitFor();
+        await page.getByRole("button", { name: "Return to editor" }).click();
+        assert.equal(
+          await page.locator("[name=intro]").inputValue(),
+          "Proposed via browser",
+        );
         await page.getByRole("button", { name: "Submit for review" }).click();
         await page.getByText("Pending review", { exact: true }).waitFor();
         await page.goto(origin + "/control/teaching/1?tab=public&lang=en");
@@ -550,6 +615,94 @@ test(
             await db`select 1 from teaching_audit where action='public.settings' and entity='1'`
           ).length >= 4,
         );
+      },
+    );
+    await t.test(
+      "100 matching instructors, deep links and a full last admin page",
+      { skip: !process.env.CAMPUS_BROWSER_PATH },
+      async () => {
+        await db`insert into students(full_name,email,phone,study_year,faculty,university,password_hash,password_salt,email_verified_at)
+select 'Batch '||n,'batch'||n||'@example.test','012'||lpad(n::text,8,'0'),1,'Faculty','University','x','x',now() from generate_series(1,100)n`;
+        await db`insert into teaching_profiles(name,email,student,status,accepted) select full_name,email,id,'active',now() from students where full_name like 'Batch %'`;
+        await db`insert into teaching_terms(teacher,rate,shared,referral,budget,notice,creator) select id,1500,true,'shared',0,'private agreement',1 from teaching_profiles where name like 'Batch %'`;
+        await db`insert into teaching_bios(teacher,content,completion,status,submitted,reviewed,reviewer)
+select id,jsonb_build_object('name',name,'headline','Lecturer','intro','Introduction','field','Physics'),60,'approved',now(),now(),1 from teaching_profiles where name like 'Batch %'`;
+        await db`insert into teaching_slugs(teacher,slug) select id,'batch-'||id from teaching_profiles where name like 'Batch %'`;
+        await db`insert into teaching_public(teacher,slug,published,visible) select teacher,slug,b.id,true from teaching_slugs join teaching_bios b using(teacher) where slug like 'batch-%'`;
+        const page = await browser.newPage({
+          viewport: { width: 390, height: 840 },
+        });
+        try {
+          page.setDefaultTimeout(8000);
+          await page.goto(origin + "/instructors?q=Batch&lang=en&page=999");
+          await page.waitForURL(
+            (u) =>
+              u.searchParams.get("page") === "9" &&
+              u.searchParams.get("q") === "Batch" &&
+              u.searchParams.get("lang") === "en",
+          );
+          await page.locator("article h2").first().waitFor();
+          assert.equal(await page.locator("article h2").count(), 4);
+          assert.equal(
+            await page.getByRole("link", { name: "Next", exact: true }).count(),
+            0,
+          );
+          await page.goto(origin + "/instructors?q=Batch&lang=en");
+          await page
+            .getByText(/1–12 \/ 100.*Page 1 \/ 9/)
+            .first()
+            .waitFor();
+          await page
+            .getByRole("link", { name: "Next", exact: true })
+            .first()
+            .click();
+          await page.waitForURL((u) => u.searchParams.get("page") === "2");
+          const card = page.locator('article a[id^="person-"]').first();
+          const id = await card.getAttribute("id");
+          await card.click();
+          await page.getByRole("link", { name: /Back to results/ }).click();
+          await page.waitForURL(
+            (u) =>
+              u.searchParams.get("q") === "Batch" &&
+              u.searchParams.get("page") === "2" &&
+              u.hash === "#" + id,
+          );
+          await page.locator("#" + id + ":focus").waitFor();
+          await page.context().addCookies(
+            owner.split("; ").map((pair) => ({
+              name: pair.split("=")[0],
+              value: pair.split("=")[1],
+              url: origin,
+            })),
+          );
+          await page.goto(
+            origin +
+              "/control/teaching?tab=people&search=Batch&lang=en&publication=live&page=4",
+          );
+          await page.locator(".report-entry").first().waitFor();
+          assert.equal(await page.locator(".report-entry").count(), 25);
+          assert.equal(await page.locator(".teaching-chip").count(), 2);
+          assert.equal(
+            await page
+              .locator(".campus-pager")
+              .getByText("Next", { exact: true })
+              .count(),
+            0,
+          );
+          await page
+            .getByRole("link", { name: "Instructor profile", exact: true })
+            .first()
+            .click();
+          await page.getByRole("link", { name: /All instructors/ }).click();
+          await page.waitForURL(
+            (u) =>
+              u.searchParams.get("search") === "Batch" &&
+              u.searchParams.get("publication") === "live" &&
+              u.searchParams.get("page") === "4",
+          );
+        } finally {
+          await page.close();
+        }
       },
     );
   },

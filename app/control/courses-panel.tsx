@@ -77,71 +77,116 @@ export default function CoursesPanel({ role }: { role: string }) {
     [modules, setModules] = useState<Module[]>([]),
     [lessons, setLessons] = useState<Lesson[]>([]),
     [instructors, setInstructors] = useState<Instructor[]>([]);
+  const [loaded, setLoaded] = useState(false),
+    [loading, setLoading] = useState(true),
+    [loadError, setLoadError] = useState("");
   const [editing, setEditing] = useState<Editing | null>(null),
     [pendingDelete, setPendingDelete] = useState<{
       resource: "category" | "course" | "module" | "lesson";
       id: number;
     } | null>(null),
-    [message, setMessage] = useState("جاري تحميل الكورسات...");
+    [message, setMessage] = useState("");
   const version = useRef(0);
   const load = useCallback(async () => {
     const request = ++version.current;
-    const response = await fetch(
-      "/api/admin/courses?editor=legacy&page=" + page,
-      { cache: "no-store" },
-    );
-    const data = (await response.json()) as {
-      hasMore: boolean;
-      categories?: Category[];
-      courses?: Course[];
-      modules?: Module[];
-      lessons?: Lesson[];
-      instructors?: Instructor[];
-      error?: string;
-    };
-    if (!response.ok) throw new Error(data.error || "تعذر تحميل الكورسات");
-    if (request !== version.current) return;
-    setMore(data.hasMore);
-    setCategories(data.categories ?? []);
-    setCourses(data.courses ?? []);
-    setModules(data.modules ?? []);
-    setLessons(data.lessons ?? []);
-    setInstructors(data.instructors ?? []);
-    setMessage("");
+    setLoading(true);
+    setLoadError("");
+    try {
+      const response = await fetch(
+        "/api/admin/courses?editor=legacy&page=" + page,
+        { cache: "no-store" },
+      );
+      const data = (await response.json()) as {
+        hasMore: boolean;
+        categories?: Category[];
+        courses?: Course[];
+        modules?: Module[];
+        lessons?: Lesson[];
+        instructors?: Instructor[];
+        error?: string;
+      };
+      if (!response.ok) throw new Error(data.error || "تعذر تحميل الكورسات");
+      if (request !== version.current) return;
+      setMore(data.hasMore);
+      setCategories(data.categories ?? []);
+      setCourses(data.courses ?? []);
+      setModules(data.modules ?? []);
+      setLessons(data.lessons ?? []);
+      setInstructors(data.instructors ?? []);
+      setLoaded(true);
+    } catch (error) {
+      if (request === version.current) {
+        setLoadError(
+          error instanceof Error
+            ? error.message
+            : "تعذر تحميل الكورسات. راجع الاتصال وأعد المحاولة.",
+        );
+      }
+    } finally {
+      if (request === version.current) setLoading(false);
+    }
   }, [page]);
   useEffect(() => {
-    load().catch((error) =>
-      setMessage(error instanceof Error ? error.message : "تعذر التحميل"),
-    );
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
   }, [load]);
+  const ready = loaded && !loading && !loadError;
 
+  const [unsaved, setUnsaved] = useState(false),
+    [saving, setSaving] = useState(false),
+    [saveError, setSaveError] = useState(""),
+    [publication, setPublication] = useState("");
+  function cancel() {
+    if (
+      saving ||
+      (unsaved &&
+        !window.confirm("إغلاق المحرر وتجاهل التعديلات غير المحفوظة؟"))
+    )
+      return;
+    setUnsaved(false);
+    setPublication("");
+    setSaveError("");
+    setEditing(null);
+  }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editing) return;
-    const raw = Object.fromEntries(new FormData(event.currentTarget));
-    const payload = {
-      ...raw,
-      resource: editing.resource,
-      id: editing.item?.id,
-      courseId: editing.resource === "module" ? editing.courseId : undefined,
-      moduleId: editing.resource === "lesson" ? editing.moduleId : undefined,
-      published: raw.published === "on",
-      preview: raw.preview === "on",
-      featured: raw.featured === "on",
-    };
-    const response = await fetch("/api/admin/courses", {
-      method: editing.item ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = (await response.json()) as { error?: string };
-    if (!response.ok) {
-      setMessage(data.error || "تعذر الحفظ");
-      return;
+    if (!editing || saving) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      const raw = Object.fromEntries(new FormData(event.currentTarget));
+      const payload = {
+        ...raw,
+        resource: editing.resource,
+        id: editing.item?.id,
+        courseId: editing.resource === "module" ? editing.courseId : undefined,
+        moduleId: editing.resource === "lesson" ? editing.moduleId : undefined,
+        published: raw.published === "on",
+        preview: raw.preview === "on",
+        featured: raw.featured === "on",
+      };
+      const response = await fetch("/api/admin/courses", {
+        method: editing.item ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        setSaveError(data.error || "تعذر الحفظ");
+        return;
+      }
+      setUnsaved(false);
+      setPublication("");
+      setEditing(null);
+      setMessage("تم حفظ المحتوى بنجاح");
+      await load().catch(() =>
+        setMessage("تم الحفظ وتعذر تحديث القائمة. أعد تحميل الصفحة."),
+      );
+    } catch {
+      setSaveError("تعذر التحقق من الحفظ. راجع الاتصال والقائمة.");
+    } finally {
+      setSaving(false);
     }
-    setEditing(null);
-    setMessage("تم حفظ المحتوى بنجاح");
-    await load();
   }
   function remove(
     resource: "category" | "course" | "module" | "lesson",
@@ -167,13 +212,32 @@ export default function CoursesPanel({ role }: { role: string }) {
   }
 
   return (
-    <section className="admin-section months-admin" id="courses-admin">
+    <section
+      className="admin-section months-admin"
+      id="courses-admin"
+      aria-busy={loading}
+    >
+      {loading && (
+        <p role="status">
+          {courses.length ? "جارٍ تحديث الكورسات…" : "جارٍ تحميل الكورسات…"}
+        </p>
+      )}
+      {loadError && (
+        <p role="alert">
+          {loadError} {courses.length > 0 && "تظهر آخر نتيجة متاحة."}{" "}
+          <button type="button" onClick={() => void load()}>
+            إعادة المحاولة
+          </button>
+        </p>
+      )}
       {message && <div className="admin-message">{message}</div>}
       <div className="admin-section-head">
         <div>
-          <small>
-            {courses.length} كورس · {categories.length} تصنيف
-          </small>
+          {ready && (
+            <small>
+              {courses.length} كورس · {categories.length} تصنيف
+            </small>
+          )}
           <h2>الكورسات والمحتوى</h2>
         </div>
         {!instructorLocked && (
@@ -347,23 +411,32 @@ export default function CoursesPanel({ role }: { role: string }) {
             </article>
           );
         })}
-        {!courses.length && (
+        {ready && !courses.length && (
           <p className="empty-admin-row">ابدأ بإنشاء أول كورس.</p>
         )}
       </div>
       {editing && (
-        <AccessibleModal
-          onClose={() => setEditing(null)}
-          labelledBy="course-editor-title"
-        >
-          <form className="content-builder-form" onSubmit={save}>
+        <AccessibleModal onClose={cancel} labelledBy="course-editor-title">
+          <form
+            className="content-builder-form"
+            onChange={(e) => {
+              setUnsaved(true);
+              const f = new FormData(e.currentTarget);
+              setPublication(
+                f.get("published") === "on" && f.get("status") === "published"
+                  ? "منشور للطلاب"
+                  : "غير منشور",
+              );
+            }}
+            onSubmit={save}
+          >
             <div className="modal-head">
               <h2 id="course-editor-title">
                 {editing.item ? "تعديل" : "إضافة"} {label(editing.resource)}
               </h2>
               <button
                 type="button"
-                onClick={() => setEditing(null)}
+                onClick={cancel}
                 aria-label="إغلاق نافذة المحتوى"
               >
                 ×
@@ -383,9 +456,24 @@ export default function CoursesPanel({ role }: { role: string }) {
             ) : (
               <LessonFields item={editing.item} />
             )}
-            <button className="save-button" type="submit">
-              حفظ التغييرات
-            </button>
+            <footer className="editor-save">
+              {saveError && <span role="alert">{saveError}</span>}
+              {editing.resource === "course" && (
+                <span role="status">
+                  {publication ||
+                    (editing.item?.published &&
+                    editing.item.status === "published"
+                      ? "منشور للطلاب"
+                      : "غير منشور")}
+                </span>
+              )}
+              <button type="button" onClick={cancel}>
+                إلغاء
+              </button>
+              <button disabled={saving} className="save-button" type="submit">
+                {saving ? "جارٍ الحفظ…" : "حفظ التغييرات"}
+              </button>
+            </footer>
           </form>
         </AccessibleModal>
       )}
@@ -446,6 +534,7 @@ function CourseFields({
 }) {
   return (
     <>
+      <h3>الأساسيات</h3>
       <label>
         اسم الكورس
         <input name="title" defaultValue={item?.title ?? ""} required />
@@ -491,6 +580,7 @@ function CourseFields({
         اللغة
         <input name="language" defaultValue={item?.language ?? "العربية"} />
       </label>
+      <h3>التسعير</h3>
       <label>
         السعر بالجنيه
         <input
@@ -510,6 +600,7 @@ function CourseFields({
           placeholder="الأكثر طلبًا"
         />
       </label>
+      <h3>المحتوى</h3>
       <label className="wide-field">
         الوصف المختصر
         <textarea
@@ -564,6 +655,7 @@ function CourseFields({
           defaultValue={item?.sortOrder ?? 0}
         />
       </label>
+      {!instructorLocked && <h3>النشر</h3>}
       {!instructorLocked && (
         <label>
           الحالة

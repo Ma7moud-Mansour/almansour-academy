@@ -13,7 +13,7 @@ export default function Share({
   courses: { slug: string; title: string }[];
   en: boolean;
 }) {
-  const [course, setCourse] = useState(""),
+  const [course, setCourse] = useState(courses[0]?.slug ?? ""),
     [feedback, setFeedback] = useState("");
   const url =
     origin +
@@ -32,7 +32,6 @@ export default function Share({
       <label>
         {en ? "Referral destination" : "وجهة الرابط"}
         <select value={course} onChange={(e) => setCourse(e.target.value)}>
-          <option value="">{en ? "Academy home" : "الرئيسية"}</option>
           {courses.map((c) => (
             <option key={c.slug} value={c.slug}>
               {c.title}

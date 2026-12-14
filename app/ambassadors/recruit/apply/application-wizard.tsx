@@ -140,6 +140,24 @@ export default function ApplicationWizard({
   const [form, setForm] = useState<WizardFormState>(createInitialState);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
+  function validation(key: string, hint?: string) {
+    const invalid = !!fieldErrors[key];
+    return {
+      "data-field": key,
+      "aria-invalid": invalid || undefined,
+      "aria-describedby":
+        [hint, invalid ? "error-" + key : ""].filter(Boolean).join(" ") ||
+        undefined,
+    };
+  }
+  useEffect(() => {
+    if (!formError) return;
+    const field =
+      document.querySelector<HTMLElement>("[data-field][aria-invalid=true]") ??
+      document.getElementById("recruit-errors");
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center" });
+  }, [formError, fieldErrors]);
   const [submitting, setSubmitting] = useState(false);
   const [draftRestored, setDraftRestored] = useState(false);
   const [success, setSuccess] = useState<SuccessState | null>(null);
@@ -922,8 +940,34 @@ export default function ApplicationWizard({
       </div>
 
       {formError && (
-        <div className="recruit-alert is-error" role="alert">
+        <div
+          id="recruit-errors"
+          tabIndex={-1}
+          className="recruit-alert is-error"
+          role="alert"
+        >
           {formError}
+          <ul>
+            {Object.entries(fieldErrors).map(([key, value]) => (
+              <li key={key}>
+                <a
+                  href={"#error-" + key}
+                  onClick={(e) => {
+                    const el = Array.from(
+                      document.querySelectorAll<HTMLElement>("[data-field]"),
+                    ).find((el) => el.dataset.field === key);
+                    if (el) {
+                      e.preventDefault();
+                      el.focus();
+                      el.scrollIntoView({ block: "center" });
+                    }
+                  }}
+                >
+                  {value}
+                </a>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -952,6 +996,7 @@ export default function ApplicationWizard({
             </label>
             <input
               id="fullName"
+              {...validation("fullName")}
               type="text"
               className={`recruit-input${fieldErrors.fullName ? " has-error" : ""}`}
               value={form.fullName}
@@ -966,7 +1011,7 @@ export default function ApplicationWizard({
               }
             />
             {fieldErrors.fullName && (
-              <span className="recruit-field-error">
+              <span className="recruit-field-error" id={"error-" + "fullName"}>
                 {fieldErrors.fullName}
               </span>
             )}
@@ -981,6 +1026,7 @@ export default function ApplicationWizard({
             </label>
             <input
               id="email"
+              {...validation("email")}
               type="email"
               dir="ltr"
               className={`recruit-input${fieldErrors.email ? " has-error" : ""}`}
@@ -993,7 +1039,9 @@ export default function ApplicationWizard({
               }
             />
             {fieldErrors.email && (
-              <span className="recruit-field-error">{fieldErrors.email}</span>
+              <span className="recruit-field-error" id={"error-" + "email"}>
+                {fieldErrors.email}
+              </span>
             )}
           </div>
 
@@ -1006,6 +1054,7 @@ export default function ApplicationWizard({
             </label>
             <input
               id="whatsapp"
+              {...validation("whatsapp")}
               type="tel"
               dir="ltr"
               className={`recruit-input${fieldErrors.whatsapp ? " has-error" : ""}`}
@@ -1018,7 +1067,7 @@ export default function ApplicationWizard({
               }
             />
             {fieldErrors.whatsapp && (
-              <span className="recruit-field-error">
+              <span className="recruit-field-error" id={"error-" + "whatsapp"}>
                 {fieldErrors.whatsapp}
               </span>
             )}
@@ -1041,12 +1090,15 @@ export default function ApplicationWizard({
             <div className="recruit-combo">
               <input
                 id="universitySearch"
+                {...(!form.isOtherUniversity
+                  ? validation("universityName")
+                  : {})}
                 type="text"
                 role="combobox"
                 aria-expanded={uniDropdownOpen}
                 aria-controls="university-listbox"
                 aria-autocomplete="list"
-                className={`recruit-input${fieldErrors.universityName ? " has-error" : ""}`}
+                className={`recruit-input${!form.isOtherUniversity && fieldErrors.universityName ? " has-error" : ""}`}
                 value={uniSearch}
                 placeholder={t(
                   "ابحث باسم جامعتك (مثال: القاهرة، المنصورة، GUC، التكنولوجية...)",
@@ -1144,8 +1196,9 @@ export default function ApplicationWizard({
                 </label>
                 <input
                   id="otherUniversityName"
+                  {...validation("universityName")}
                   type="text"
-                  className="recruit-input"
+                  className={`recruit-input${fieldErrors.universityName ? " has-error" : ""}`}
                   maxLength={180}
                   value={form.universityName}
                   placeholder={t(
@@ -1161,7 +1214,10 @@ export default function ApplicationWizard({
             )}
 
             {fieldErrors.universityName && (
-              <span className="recruit-field-error">
+              <span
+                className="recruit-field-error"
+                id={"error-" + "universityName"}
+              >
                 {fieldErrors.universityName}
               </span>
             )}
@@ -1179,6 +1235,7 @@ export default function ApplicationWizard({
             !form.facultyCustomMode ? (
               <select
                 id="faculty"
+                {...validation("faculty")}
                 className={`recruit-select${fieldErrors.faculty ? " has-error" : ""}`}
                 value={form.faculty}
                 onChange={(e) => {
@@ -1209,6 +1266,7 @@ export default function ApplicationWizard({
               <div>
                 <input
                   id="faculty"
+                  {...validation("faculty")}
                   type="text"
                   className={`recruit-input${fieldErrors.faculty ? " has-error" : ""}`}
                   maxLength={180}
@@ -1243,7 +1301,9 @@ export default function ApplicationWizard({
               </div>
             )}
             {fieldErrors.faculty && (
-              <span className="recruit-field-error">{fieldErrors.faculty}</span>
+              <span className="recruit-field-error" id={"error-" + "faculty"}>
+                {fieldErrors.faculty}
+              </span>
             )}
           </div>
 
@@ -1277,6 +1337,7 @@ export default function ApplicationWizard({
             </label>
             <select
               id="academicYear"
+              {...validation("academicYear")}
               className={`recruit-select${fieldErrors.academicYear ? " has-error" : ""}`}
               value={form.academicYear}
               onChange={(e) =>
@@ -1293,7 +1354,10 @@ export default function ApplicationWizard({
               ))}
             </select>
             {fieldErrors.academicYear && (
-              <span className="recruit-field-error">
+              <span
+                className="recruit-field-error"
+                id={"error-" + "academicYear"}
+              >
                 {fieldErrors.academicYear}
               </span>
             )}
@@ -1370,6 +1434,7 @@ export default function ApplicationWizard({
                   </label>
                   <input
                     id="groupName"
+                    {...validation("groupName")}
                     type="text"
                     className={`recruit-input${fieldErrors.groupName ? " has-error" : ""}`}
                     maxLength={200}
@@ -1379,7 +1444,10 @@ export default function ApplicationWizard({
                     }
                   />
                   {fieldErrors.groupName && (
-                    <span className="recruit-field-error">
+                    <span
+                      className="recruit-field-error"
+                      id={"error-" + "groupName"}
+                    >
                       {fieldErrors.groupName}
                     </span>
                   )}
@@ -1394,6 +1462,7 @@ export default function ApplicationWizard({
                   </label>
                   <select
                     id="groupPlatform"
+                    {...validation("groupPlatform")}
                     className="recruit-select"
                     value={form.groupPlatform}
                     onChange={(e) =>
@@ -1406,6 +1475,14 @@ export default function ApplicationWizard({
                       </option>
                     ))}
                   </select>
+                  {fieldErrors.groupPlatform && (
+                    <span
+                      className="recruit-field-error"
+                      id={"error-" + "groupPlatform"}
+                    >
+                      {fieldErrors.groupPlatform}
+                    </span>
+                  )}
                 </div>
 
                 <div className="recruit-field">
@@ -1417,6 +1494,7 @@ export default function ApplicationWizard({
                   </label>
                   <input
                     id="groupMemberCount"
+                    {...validation("groupMemberCount")}
                     type="number"
                     min={1}
                     max={2000000}
@@ -1431,7 +1509,10 @@ export default function ApplicationWizard({
                     }
                   />
                   {fieldErrors.groupMemberCount && (
-                    <span className="recruit-field-error">
+                    <span
+                      className="recruit-field-error"
+                      id={"error-" + "groupMemberCount"}
+                    >
                       {fieldErrors.groupMemberCount}
                     </span>
                   )}
@@ -1482,6 +1563,7 @@ export default function ApplicationWizard({
                   </label>
                   <input
                     id="activityName"
+                    {...validation("activityName")}
                     type="text"
                     maxLength={200}
                     className={`recruit-input${fieldErrors.activityName ? " has-error" : ""}`}
@@ -1491,7 +1573,10 @@ export default function ApplicationWizard({
                     }
                   />
                   {fieldErrors.activityName && (
-                    <span className="recruit-field-error">
+                    <span
+                      className="recruit-field-error"
+                      id={"error-" + "activityName"}
+                    >
                       {fieldErrors.activityName}
                     </span>
                   )}
@@ -1505,6 +1590,7 @@ export default function ApplicationWizard({
                   </label>
                   <input
                     id="activityRole"
+                    {...validation("activityRole")}
                     type="text"
                     maxLength={120}
                     className={`recruit-input${fieldErrors.activityRole ? " has-error" : ""}`}
@@ -1518,7 +1604,10 @@ export default function ApplicationWizard({
                     }
                   />
                   {fieldErrors.activityRole && (
-                    <span className="recruit-field-error">
+                    <span
+                      className="recruit-field-error"
+                      id={"error-" + "activityRole"}
+                    >
                       {fieldErrors.activityRole}
                     </span>
                   )}
@@ -1546,6 +1635,7 @@ export default function ApplicationWizard({
                   <input
                     type="radio"
                     name="estimatedReach"
+                    {...validation("estimatedReach")}
                     checked={form.estimatedReach === opt.value}
                     onChange={() =>
                       setForm((p) => ({ ...p, estimatedReach: opt.value }))
@@ -1556,7 +1646,10 @@ export default function ApplicationWizard({
               ))}
             </div>
             {fieldErrors.estimatedReach && (
-              <span className="recruit-field-error">
+              <span
+                className="recruit-field-error"
+                id={"error-" + "estimatedReach"}
+              >
                 {fieldErrors.estimatedReach}
               </span>
             )}
@@ -1582,6 +1675,7 @@ export default function ApplicationWizard({
                   >
                     <input
                       type="checkbox"
+                      {...validation("marketingChannels")}
                       checked={checked}
                       onChange={() => toggleChannel(ch.value)}
                     />
@@ -1591,7 +1685,10 @@ export default function ApplicationWizard({
               })}
             </div>
             {fieldErrors.marketingChannels && (
-              <span className="recruit-field-error">
+              <span
+                className="recruit-field-error"
+                id={"error-" + "marketingChannels"}
+              >
                 {fieldErrors.marketingChannels}
               </span>
             )}
@@ -1669,7 +1766,11 @@ export default function ApplicationWizard({
                 {t("اختياري · حتى 5 روابط", "Optional · up to 5")}
               </span>
             </span>
-            <p className="recruit-help" style={{ margin: "0 0 8px" }}>
+            <p
+              id="social-help"
+              className="recruit-help"
+              style={{ margin: "0 0 8px" }}
+            >
               {t(
                 "شارك فقط الروابط العامة (مثل لينكدإن أو فيسبوك أو قناة عامة). لن نطلب أبدًا الوصول إلى جروبات خاصة أو بيانات دخول.",
                 "Provide public profile or community links only. We never ask for access to private groups or social media credentials.",
@@ -1683,6 +1784,7 @@ export default function ApplicationWizard({
                     dir="ltr"
                     className="recruit-input"
                     value={link}
+                    {...validation("socialLinks", "social-help")}
                     placeholder="https://..."
                     aria-label={t(
                       `رابط عام ${idx + 1}`,
@@ -1729,7 +1831,10 @@ export default function ApplicationWizard({
               )}
             </div>
             {fieldErrors.socialLinks && (
-              <span className="recruit-field-error">
+              <span
+                className="recruit-field-error"
+                id={"error-" + "socialLinks"}
+              >
                 {fieldErrors.socialLinks}
               </span>
             )}
@@ -1755,6 +1860,7 @@ export default function ApplicationWizard({
                 </label>
                 <textarea
                   id={`q-${q.key}`}
+                  {...validation(errKey)}
                   className={`recruit-textarea${fieldErrors[errKey] ? " has-error" : ""}`}
                   maxLength={q.maxLength}
                   value={val}
@@ -1767,7 +1873,7 @@ export default function ApplicationWizard({
                   }
                 />
                 {fieldErrors[errKey] && (
-                  <span className="recruit-field-error">
+                  <span className="recruit-field-error" id={"error-" + errKey}>
                     {fieldErrors[errKey]}
                   </span>
                 )}
@@ -1794,6 +1900,7 @@ export default function ApplicationWizard({
                   <input
                     type="radio"
                     name="weeklyAvailability"
+                    {...validation("weeklyAvailability")}
                     checked={form.weeklyAvailability === opt.value}
                     onChange={() =>
                       setForm((p) => ({ ...p, weeklyAvailability: opt.value }))
@@ -1804,7 +1911,10 @@ export default function ApplicationWizard({
               ))}
             </div>
             {fieldErrors.weeklyAvailability && (
-              <span className="recruit-field-error">
+              <span
+                className="recruit-field-error"
+                id={"error-" + "weeklyAvailability"}
+              >
                 {fieldErrors.weeklyAvailability}
               </span>
             )}
@@ -1956,7 +2066,11 @@ export default function ApplicationWizard({
               {t("الإقرارات والموافقة", "Acknowledgments & Consent")}{" "}
               <span className="recruit-req">*</span>
             </h3>
-            <p className="recruit-help" style={{ margin: "0 0 12px" }}>
+            <p
+              id="agreement-help"
+              className="recruit-help"
+              style={{ margin: "0 0 12px" }}
+            >
               {t("يرجى قراءة ", "Please review our ")}
               <a
                 href={academyOrigin + "/privacy"}
@@ -1986,6 +2100,7 @@ export default function ApplicationWizard({
                     <label className="recruit-agreement-item">
                       <input
                         type="checkbox"
+                        {...validation(errKey, "agreement-help")}
                         checked={form.agreements[item.key]}
                         onChange={(e) =>
                           setForm((p) => ({
@@ -2000,7 +2115,10 @@ export default function ApplicationWizard({
                       <span>{item[lang]}</span>
                     </label>
                     {fieldErrors[errKey] && (
-                      <span className="recruit-field-error">
+                      <span
+                        className="recruit-field-error"
+                        id={"error-" + errKey}
+                      >
                         {fieldErrors[errKey]}
                       </span>
                     )}

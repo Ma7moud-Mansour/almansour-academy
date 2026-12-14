@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { DetailValues } from "../detail-values";
 import Link from "next/link";
 import {
   completion,
@@ -30,6 +32,33 @@ function focusError(element: HTMLParagraphElement | null) {
   element?.focus();
 }
 type Flag = keyof typeof options;
+function Preview({
+  children,
+  close,
+  en,
+}: {
+  children: React.ReactNode;
+  close: () => void;
+  en: boolean;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      aria-label={en ? "Profile preview" : "معاينة الملف"}
+      ref={ref}
+      onClose={close}
+      className={s.preview}
+    >
+      <button type="button" onClick={() => ref.current?.close()}>
+        {en ? "Return to editor" : "عودة للتحرير"}
+      </button>
+      {children}
+    </dialog>
+  );
+}
 export default function Editor({
   data: d,
   en,
@@ -43,6 +72,8 @@ export default function Editor({
 }) {
   const i = en ? 1 : 0,
     t = (ar: string, english: string) => (en ? english : ar);
+  const router = useRouter();
+  const lastField = useRef<HTMLElement | null>(null);
   const [content, setContent] = useState(d.content);
   const [image, setImage] = useState<string | null>();
   const [settings, setSettings] = useState<Options>(d.options);
@@ -50,11 +81,41 @@ export default function Editor({
   const [preview, setPreview] = useState<"draft" | "published" | null>(null);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [all, setAll] = useState(false);
   const pending = d.status === "pending",
     photo = image === undefined ? d.photo : image || "";
   const missing = required.filter((k) => !content[k].trim());
   const invalid = links.filter((k) => content[k] && !validLink(k, content[k]));
   const percent = completion(content, !!photo);
+  const reason = !d.active
+    ? t(
+        "راجع نشاط عضوية التدريس وتفعيل البريد وحالة حساب الطالب المرتبط أولًا.",
+        "Check teaching membership, linked account status and email verification first.",
+      )
+    : !d.published
+      ? pending
+        ? t(
+            "النسخة تنتظر اعتماد الإدارة. الاعتماد وحده لا يفعّل الظهور.",
+            "Awaiting approval. Visibility must be enabled separately.",
+          )
+        : t(
+            "لا توجد نسخة معتمدة. أكمل البيانات وأرسلها للمراجعة أولًا.",
+            "No approved version. Complete the proposal and submit it first.",
+          )
+      : !d.admin
+        ? d.live
+          ? t(
+              "النسخة المعتمدة ظاهرة للعامة.",
+              "Your approved profile is public.",
+            )
+          : t(
+              "اعتمدت الإدارة الملف. تفعيل الظهور متاح لها من إعدادات النشر.",
+              "Approved. An administrator can enable visibility in publication settings.",
+            )
+        : t(
+            "يتحكم المفتاح في النسخة المعتمدة فقط. اختر الظهور واحفظ إعدادات النشر.",
+            "Only the approved profile can go live. Enable visibility and save settings.",
+          );
   const published = preview === "published";
   const person: PublicBio = {
     ...publicFields(
@@ -103,7 +164,8 @@ export default function Editor({
               "Save failed. Check your session and retry.",
             ),
         );
-      window.location.reload();
+      router.refresh();
+      setBusy(false);
     } catch (e) {
       setBusy(false);
       setError(e instanceof Error ? e.message : "Error");
@@ -161,6 +223,23 @@ export default function Editor({
             </Link>
           )}
         </div>
+        <p className={s.steps}>
+          {t(
+            "مسودة ← إرسال للمراجعة ← اعتماد ← إظهار",
+            "Draft → Submit → Approval → Visibility",
+          )}
+        </p>
+        <p>
+          {reason}{" "}
+          {pending && d.admin ? (
+            <a href="#review">{t("الانتقال للمراجعة", "Go to review")}</a>
+          ) : !pending && !d.published ? (
+            <a href="#edit">{t("إكمال البيانات", "Complete proposal")}</a>
+          ) : null}{" "}
+          {d.admin && (
+            <a href="#publish">{t("إعدادات النشر", "Publication settings")}</a>
+          )}
+        </p>
         <label>
           {t("اكتمال الملف", "Profile completion")} · {percent}%
           <progress value={percent} max="100" />
@@ -197,11 +276,17 @@ export default function Editor({
           )}
         </div>
         {preview && (
-          <div className={s.preview}>
+          <Preview
+            en={en}
+            close={() => {
+              setPreview(null);
+              if (!published) lastField.current?.focus();
+            }}
+          >
             <ProfileView person={person} preview en={en}>
               {children}
             </ProfileView>
-          </div>
+          </Preview>
         )}
       </section>
       {error && (
@@ -217,39 +302,47 @@ export default function Editor({
       )}
       {pending && d.admin && (
         <section className={s.tool}>
-          <h2>{t("مراجعة النسخة المقترحة", "Review proposal")}</h2>
+          <h2 id="review">{t("مراجعة النسخة المقترحة", "Review proposal")}</h2>
+          <button type="button" aria-pressed={all} onClick={() => setAll(!all)}>
+            {all
+              ? t("التغييرات فقط", "Changes only")
+              : t("عرض كل الحقول", "Show all fields")}
+          </button>
           <div className={s.compare}>
             <strong>{t("المعتمد", "Approved")}</strong>
             <strong>{t("المقترح", "Proposed")}</strong>
-            {[d.publishedPhoto, d.photo].map((src, index) => (
-              <div key={index}>
-                {src ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={src}
-                    alt={t("الصورة", "Portrait")}
-                    width={100}
-                    height={100}
-                  />
-                ) : (
-                  "—"
-                )}
-              </div>
-            ))}
-            {keys.map((k) => (
-              <div className={s.pair} key={k}>
-                <b>{label(k)}</b>
-                <p dir="auto">{d.published?.[k] || "—"}</p>
-                <p
-                  dir="auto"
-                  className={
-                    d.published?.[k] !== content[k] ? s.changed : undefined
-                  }
-                >
-                  {content[k] || "—"}
-                </p>
-              </div>
-            ))}
+            {(all || d.publishedPhoto !== d.photo) &&
+              [d.publishedPhoto, d.photo].map((src, index) => (
+                <div key={index}>
+                  {src ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={src}
+                      alt={t("الصورة", "Portrait")}
+                      width={100}
+                      height={100}
+                    />
+                  ) : (
+                    "—"
+                  )}
+                </div>
+              ))}
+            {keys
+              .filter((k) => all || (d.published?.[k] ?? "") !== content[k])
+              .map((k) => (
+                <div className={s.pair} key={k}>
+                  <b>{label(k)}</b>
+                  <p dir="auto">{d.published?.[k] || "—"}</p>
+                  <p
+                    dir="auto"
+                    className={
+                      d.published?.[k] !== content[k] ? s.changed : undefined
+                    }
+                  >
+                    {content[k] || "—"}
+                  </p>
+                </div>
+              ))}
           </div>
           <label>
             {t(
@@ -285,14 +378,20 @@ export default function Editor({
       )}
       {!pending && (
         <section className={s.tool}>
-          <h2>{t("بيانات الملف العام", "Public information")}</h2>
+          <h2 id="edit">{t("بيانات الملف العام", "Public information")}</h2>
           <p>
             {t(
               "الحقول المميزة بنجمة مطلوبة للمراجعة. اكتب فقط ما تريد نشره.",
               "Fields marked * are required for review. Enter only information intended for publication.",
             )}
           </p>
-          <fieldset disabled={busy}>
+          <fieldset
+            disabled={busy}
+            onFocus={(e) => {
+              if (e.target.matches("input,textarea"))
+                lastField.current = e.target;
+            }}
+          >
             <label>
               {t("الصورة الشخصية", "Portrait")} · JPEG / PNG / WebP · ≥ 96 px ·
               ≤ 16 MP · ≤ 350 KB
@@ -372,6 +471,9 @@ export default function Editor({
               </p>
             )}
             <div className={s.actions}>
+              <button type="button" onClick={() => toggle("draft")}>
+                {t("معاينة قبل الإرسال", "Preview before submitting")}
+              </button>
               <button
                 type="button"
                 disabled={!!invalid.length}
@@ -391,7 +493,7 @@ export default function Editor({
       )}
       {d.admin && (
         <section className={s.tool}>
-          <h2>{t("إعدادات النشر", "Publication settings")}</h2>
+          <h2 id="publish">{t("إعدادات النشر", "Publication settings")}</h2>
           <p>
             {t(
               "الظهور يتطلب حسابًا نشطًا ونسخة معتمدة. الأولوية للرقم الأصغر. تعرض الرئيسية أول ثلاثة محاضرين مميزين.",
@@ -423,21 +525,48 @@ export default function Editor({
               />
             </label>
             {(Object.keys(options) as Flag[]).map((k) => (
-              <label key={k}>
-                <input
-                  type="checkbox"
-                  disabled={k === "visible" && !d.published}
-                  checked={settings[k]}
-                  onChange={(e) =>
-                    setSettings({ ...settings, [k]: e.target.checked })
-                  }
-                />{" "}
-                {options[k][i]}
-              </label>
+              <div key={k}>
+                <label>
+                  <input
+                    type="checkbox"
+                    aria-describedby={
+                      k === "visible" ? "publish-hint" : undefined
+                    }
+                    disabled={
+                      busy ||
+                      (k === "visible" &&
+                        !settings.visible &&
+                        (!d.published || !d.active))
+                    }
+                    checked={settings[k]}
+                    onChange={(e) =>
+                      setSettings({ ...settings, [k]: e.target.checked })
+                    }
+                  />{" "}
+                  {options[k][i]}
+                </label>
+                {k === "visible" && <small id="publish-hint">{reason}</small>}
+              </div>
             ))}
           </div>
+          {feedback && (
+            <p>
+              {t(
+                "أرسل قرار المراجعة أو امسح التعليق أولًا",
+                "Submit the decision or clear feedback first",
+              )}
+            </p>
+          )}
           {dirty && (
             <p>{t("احفظ تعديلات الملف أولاً", "Save profile edits first")}</p>
+          )}
+          {settingsDirty && (
+            <p role="status">
+              {t(
+                "احفظ الإعدادات أو أعدها قبل إرسال أي تعديل آخر",
+                "Save or reset settings before other changes",
+              )}
+            </p>
           )}
           {settingsDirty && (
             <button
@@ -490,7 +619,7 @@ export default function Editor({
                 <summary>
                   {date(e.created)} · {e.actor} · {e.action}
                 </summary>
-                <pre dir="ltr">{JSON.stringify(e.detail, null, 2)}</pre>
+                <DetailValues value={e.detail} en={en} />
               </details>
             ))}
           </details>

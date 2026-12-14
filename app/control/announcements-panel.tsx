@@ -19,36 +19,50 @@ type Course = { id: number; title: string };
 export default function AnnouncementsPanel({ role }: { role: string }) {
   const [items, setItems] = useState<Item[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [editing, setEditing] = useState<Item | "new" | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
 
   const load = useCallback(async () => {
-    const [itemsResponse, coursesResponse] = await Promise.all([
-      fetch("/api/admin/announcements", { cache: "no-store" }),
-      fetch("/api/admin/courses?titles=1", { cache: "no-store" }),
-    ]);
-    const itemsData = (await itemsResponse.json()) as {
-      items?: Item[];
-      error?: string;
-    };
-    const coursesData = (await coursesResponse.json()) as {
-      courses?: Course[];
-      error?: string;
-    };
-    if (!itemsResponse.ok)
-      throw new Error(itemsData.error || "تعذر تحميل الإعلانات");
-    if (!coursesResponse.ok)
-      throw new Error(coursesData.error || "تعذر تحميل الكورسات");
-    setItems(itemsData.items ?? []);
-    setCourses(coursesData.courses ?? []);
+    setLoading(true);
+    setLoadError("");
+    try {
+      const [itemsResponse, coursesResponse] = await Promise.all([
+        fetch("/api/admin/announcements", { cache: "no-store" }),
+        fetch("/api/admin/courses?titles=1", { cache: "no-store" }),
+      ]);
+      const itemsData = (await itemsResponse.json()) as {
+        items?: Item[];
+        error?: string;
+      };
+      const coursesData = (await coursesResponse.json()) as {
+        courses?: Course[];
+        error?: string;
+      };
+      if (!itemsResponse.ok)
+        throw new Error(itemsData.error || "تعذر تحميل الإعلانات");
+      if (!coursesResponse.ok)
+        throw new Error(coursesData.error || "تعذر تحميل الكورسات");
+      setItems(itemsData.items ?? []);
+      setCourses(coursesData.courses ?? []);
+      setLoaded(true);
+    } catch (error) {
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : "تعذّر تحميل الإعلانات. راجع الاتصال وأعد المحاولة.",
+      );
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    load().catch((error) =>
-      setMessage(error instanceof Error ? error.message : "تعذر التحميل"),
-    );
+    void load();
   }, [load]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -86,14 +100,31 @@ export default function AnnouncementsPanel({ role }: { role: string }) {
 
   const current = editing && editing !== "new" ? editing : null;
 
+  const ready = loaded && !loading && !loadError;
+
   return (
-    <section className="admin-section" id="announcements">
+    <section className="admin-section" id="announcements" aria-busy={loading}>
+      {loading && (
+        <p role="status">
+          {items.length ? "جارٍ تحديث الإعلانات…" : "جارٍ التحميل…"}
+        </p>
+      )}
+      {loadError && (
+        <p role="alert">
+          {loadError} {items.length > 0 && "تظهر آخر نتيجة متاحة."}{" "}
+          <button type="button" onClick={() => void load()}>
+            إعادة المحاولة
+          </button>
+        </p>
+      )}
       <div className="admin-section-head">
         <div>
-          <small>{items.length} إعلان</small>
+          {ready && <small>{items.length} إعلان</small>}
           <h2>إعلانات المنصة والكورسات</h2>
         </div>
-        <button onClick={() => setEditing("new")}>+ إعلان جديد</button>
+        <button type="button" onClick={() => setEditing("new")}>
+          + إعلان جديد
+        </button>
       </div>
       {message && <div className="admin-message">{message}</div>}
       <div className="admin-list">
@@ -119,7 +150,7 @@ export default function AnnouncementsPanel({ role }: { role: string }) {
             </div>
           </article>
         ))}
-        {!items.length && (
+        {ready && !items.length && (
           <p className="empty-admin-row">
             استخدم «إعلان جديد» لإرسال أول تحديث للطلاب.
           </p>

@@ -95,12 +95,20 @@ export default function ConfirmDialog({
     >
       <div className="confirm-dialog" ref={dialogRef}>
         <div className="confirm-head">
-          <span className={`confirm-icon${danger ? " danger" : ""}`} aria-hidden="true">
+          <span
+            className={`confirm-icon${danger ? " danger" : ""}`}
+            aria-hidden="true"
+          >
             {danger ? "!" : "؟"}
           </span>
           <h2 id={titleId}>{title}</h2>
         </div>
-        <p id={descId}>{message}</p>
+        <p
+          id={descId}
+          style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}
+        >
+          {message}
+        </p>
         <div className="confirm-actions">
           <button
             ref={cancelRef}
@@ -121,7 +129,7 @@ export default function ConfirmDialog({
               ? en
                 ? "Processing…"
                 : "جاري التنفيذ..."
-              : confirmLabel ?? (en ? "Confirm" : "تأكيد")}
+              : (confirmLabel ?? (en ? "Confirm" : "تأكيد"))}
           </button>
         </div>
       </div>

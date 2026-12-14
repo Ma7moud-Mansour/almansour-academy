@@ -53,7 +53,7 @@ export default async function Page({
   const id = s.id,
     db = getClient();
   const [profile] =
-    await db`select * from campus_profiles where student_id=${id}`;
+    await db`select *,expires<=now() expired,usage_limit<=(select count(*) from campus_orders where ambassador_id=${id} and (verified is not null or (status='pending' and expires>now()))) exhausted from campus_profiles where student_id=${id}`;
   if (!profile) redirect(localLink("/ambassadors/apply", l));
   if (profile.status !== "active")
     return (
@@ -97,6 +97,40 @@ export default async function Page({
   const courses = await db<
     { id: number; slug: string; title: string }[]
   >`select id,slug,title from courses where published and status='published' order by title`;
+  const allowed = ["overview", "referrals", "kit"].includes(tab)
+    ? await db`select course_id from campus_code_courses where ambassador_id=${id}`
+    : [];
+  const eligible = allowed.length
+    ? courses.filter((c) => allowed.some((r) => r.course_id === c.id))
+    : courses;
+  const unavailable = !profile.enabled
+    ? t("المشاركة متوقفة", "Sharing disabled")
+    : profile.expired
+      ? t("انتهت صلاحية الكود", "Code expired")
+      : profile.exhausted
+        ? t("اكتمل حد الاستخدام", "Usage limit reached")
+        : !semester
+          ? t("لا يوجد فصل نشط", "No active semester")
+          : !eligible.length
+            ? t("لا توجد كورسات متاحة للكود", "No eligible courses")
+            : "";
+  const sharing = unavailable ? (
+    <p className="campus-empty">
+      {unavailable} ·{" "}
+      <Link href={link("help")}>{t("تواصل مع الدعم", "Contact support")}</Link>
+    </p>
+  ) : (
+    <div className="campus-actions">
+      <strong>
+        {t("الكود نشط", "Code active")}{" "}
+        {profile.university_only && profile.university}
+      </strong>
+      <Copy value={profile.code} label={profile.code} />
+      <Link href={link("referrals")}>
+        {t("اختيار كورس ومشاركة الرابط", "Choose a course and share")}
+      </Link>
+    </div>
+  );
   const [counts] =
     await db`select count(*) filter(where refunded<due)::int sales,count(distinct click_id) filter(where refunded<due)::int converted,count(*) filter(where refunded<due and semester_id=${semester?.id ?? 0})::int term,
     (select count(*)::int from campus_clicks where ambassador_id=${id}) clicks from campus_orders where ambassador_id=${id} and verified is not null`;
@@ -116,7 +150,7 @@ export default async function Page({
         {f.page > 1 && (
           <Link href={url(f.page - 1)}>{t("السابق", "Previous")}</Link>
         )}
-        {length >= 25 && (
+        {length > 25 && (
           <Link href={url(f.page + 1)}>{t("التالي", "Next")}</Link>
         )}
       </nav>
@@ -133,31 +167,42 @@ export default async function Page({
     ]);
     content = (
       <>
+        {sharing}
         <Metrics
           items={[
-            [
-              t("صافي الأرباح", "Net earnings"),
-              fmt(
-                balance.available +
-                  balance.pending +
-                  balance.reserved +
-                  balance.withdrawn,
-              ),
-            ],
             [t("متاح", "Available"), fmt(balance.available)],
             [t("معلّق", "Pending"), fmt(balance.pending)],
-            [t("محجوز للسحب", "Reserved"), fmt(balance.reserved)],
-            [t("تم سحبه", "Withdrawn"), fmt(balance.withdrawn)],
             [t("مبيعات مؤكدة", "Confirmed sales"), counts.sales],
-            [t("نقرات الرابط", "Link clicks"), counts.clicks],
-            [
-              t("نسبة تحويل النقرات", "Click conversion"),
-              counts.clicks
-                ? ((counts.converted * 100) / counts.clicks).toFixed(1) + "%"
-                : "—",
-            ],
           ]}
         />
+        <details>
+          <summary>
+            {t("تفاصيل الرصيد والتحويل", "Balance and conversion details")}
+          </summary>
+          <Metrics
+            items={[
+              [
+                t("صافي الأرباح", "Net earnings"),
+                fmt(
+                  balance.available +
+                    balance.pending +
+                    balance.reserved +
+                    balance.withdrawn,
+                ),
+              ],
+              [t("محجوز للسحب", "Reserved"), fmt(balance.reserved)],
+              [t("تم سحبه", "Withdrawn"), fmt(balance.withdrawn)],
+
+              [t("نقرات الرابط", "Link clicks"), counts.clicks],
+              [
+                t("نسبة تحويل النقرات", "Click conversion"),
+                counts.clicks
+                  ? ((counts.converted * 100) / counts.clicks).toFixed(1) + "%"
+                  : "—",
+              ],
+            ]}
+          />
+        </details>
         <section className="campus-card">
           <h2>
             <TierBadge index={idx} en={en} /> ·{" "}
@@ -181,14 +226,6 @@ export default async function Page({
             </>
           )}
           <div className="campus-actions">
-            <Copy value={profile.code} label={profile.code} />
-            <Copy
-              value={SITE_URL + "/?ref=" + profile.code}
-              label={t("نسخ رابط الإحالة", "Copy referral link")}
-            />
-            <Link href={link("referrals")}>
-              {t("روابط المشاركة", "Referral links")}
-            </Link>
             {balance.available >= policy.minimum && (
               <Link href={link("withdrawals")}>
                 {t("طلب سحب", "Request payout")}
@@ -273,7 +310,7 @@ export default async function Page({
             </li>
             <li>
               <Link href={link("referrals")}>
-                {t("انسخ رابطك وشاركه", "Copy and share a referral link")}
+                {t("راجع حالة الكود وروابطك", "Check code status and links")}
               </Link>
             </li>
           </ol>
@@ -281,30 +318,26 @@ export default async function Page({
       </>
     );
   } else if (tab === "referrals") {
-    const allowed =
-      await db`select course_id from campus_code_courses where ambassador_id=${id}`;
-    const eligible = allowed.length
-      ? courses.filter((c) => allowed.some((r) => r.course_id === c.id))
-      : courses;
     content = (
       <>
-        <p>
-          {t("الخصم", "Discount")} ·{" "}
-          {(profile.discount ?? policy.discount) / 100}%{" "}
-          {profile.university_only && profile.university}{" "}
-          {profile.expires && date(profile.expires)}
-        </p>
-        {(!profile.enabled || !semester) && (
-          <p className="campus-empty">
-            {t("الكود غير نشط حاليًا", "This code is currently inactive")}
-          </p>
+        {unavailable ? (
+          sharing
+        ) : (
+          <>
+            <p>
+              {t("الخصم", "Discount")} ·{" "}
+              {(profile.discount ?? policy.discount) / 100}%{" "}
+              {profile.university_only && profile.university}{" "}
+              {profile.expires && date(profile.expires)}
+            </p>
+            <Share
+              en={en}
+              origin={SITE_URL}
+              code={profile.code}
+              courses={eligible}
+            />
+          </>
         )}
-        <Share
-          en={en}
-          origin={SITE_URL}
-          code={profile.code}
-          courses={eligible}
-        />
         <p>
           {counts.clicks} {t("نقرات", "clicks")} · {counts.sales}{" "}
           {t("مبيعات مؤكدة", "confirmed sales")}
@@ -316,7 +349,7 @@ export default async function Page({
     );
   } else if (tab === "sales") {
     const [rows, semesters, groups, byCourse, comparison] = await Promise.all([
-      saleRows(db, id, f),
+      saleRows(db, id, f, 26, 25),
       db`select id,name from campus_semesters order by starts desc`,
       db`select case when ${f.period}='semester' then s.name else to_char(date_trunc(${f.period === "semester" ? "day" : f.period},o.verified),'YYYY-MM-DD') end period,count(*) sales,sum(o.due-o.refunded) revenue from campus_orders o join campus_semesters s on s.id=o.semester_id where ${salesScope(db, id, f)} group by 1 order by 1 desc limit 25`,
       db`select c.title,count(*) sales,sum(o.due-o.refunded) revenue from campus_orders o join courses c on c.id=o.course_id where ${salesScope(db, id, f)} group by c.id order by revenue desc limit 25`,
@@ -325,67 +358,91 @@ export default async function Page({
     content = (
       <>
         {section}
-        <form className="campus-grid">
-          <input type="hidden" name="tab" value="sales" />
-          <input type="hidden" name="lang" value={l} />
-          {[
-            ["from", t("من", "From")],
-            ["to", t("إلى", "To")],
-          ].map(([k, v]) => (
-            <label key={k}>
-              {v}
-              <input type="date" name={k} defaultValue={search.get(k) ?? ""} />
-            </label>
-          ))}
-          {[
-            [
-              "course",
-              t("الكورس", "Course"),
-              courses.map((c) => [c.id, c.title]),
-            ],
-            [
-              "semester",
-              t("الفصل", "Semester"),
-              semesters.map((c) => [c.id, c.name]),
-            ],
-            [
-              "status",
-              t("الحالة", "Status"),
-              ["confirmed", "partial", "refunded"].map((x) => [
-                x,
-                localize(x, en),
-              ]),
-            ],
-            [
-              "period",
-              t("التجميع", "Group by"),
-              ["day", "week", "month", "semester"].map((x) => [
-                x,
-                localize(x, en),
-              ]),
-            ],
-          ].map(([name, label, options]) => (
-            <label key={String(name)}>
-              {String(label)}
-              <select
-                name={String(name)}
-                defaultValue={search.get(String(name)) ?? ""}
-              >
-                {name !== "period" && (
-                  <option value="">{t("الكل", "All")}</option>
-                )}
-                {(options as [string, string][]).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <button className="campus-btn">
-            {t("تطبيق الفلاتر", "Apply filters")}
-          </button>
-        </form>
+        <details>
+          <summary>
+            {t("فلاتر المبيعات", "Sales filters")} ·{" "}
+            {Array.from(search.entries())
+              .filter(([k, v]) => !["tab", "lang", "page"].includes(k) && v)
+              .map(([k, v]) => {
+                if (k === "course")
+                  return (
+                    courses.find((c) => String(c.id) === v)?.title ?? `#${v}`
+                  );
+                if (k === "semester")
+                  return (
+                    semesters.find((s) => String(s.id) === v)?.name ?? `#${v}`
+                  );
+                if (k === "status" || k === "period") return localize(v, en);
+                return v;
+              })
+              .join(" · ") || t("الكل", "All")}
+          </summary>
+          <form className="campus-grid">
+            <input type="hidden" name="tab" value="sales" />
+            <input type="hidden" name="lang" value={l} />
+            {[
+              ["from", t("من", "From")],
+              ["to", t("إلى", "To")],
+            ].map(([k, v]) => (
+              <label key={k}>
+                {v}
+                <input
+                  type="date"
+                  name={k}
+                  defaultValue={search.get(k) ?? ""}
+                />
+              </label>
+            ))}
+            {[
+              [
+                "course",
+                t("الكورس", "Course"),
+                courses.map((c) => [c.id, c.title]),
+              ],
+              [
+                "semester",
+                t("الفصل", "Semester"),
+                semesters.map((c) => [c.id, c.name]),
+              ],
+              [
+                "status",
+                t("الحالة", "Status"),
+                ["confirmed", "partial", "refunded"].map((x) => [
+                  x,
+                  localize(x, en),
+                ]),
+              ],
+              [
+                "period",
+                t("التجميع", "Group by"),
+                ["day", "week", "month", "semester"].map((x) => [
+                  x,
+                  localize(x, en),
+                ]),
+              ],
+            ].map(([name, label, options]) => (
+              <label key={String(name)}>
+                {String(label)}
+                <select
+                  name={String(name)}
+                  defaultValue={search.get(String(name)) ?? ""}
+                >
+                  {name !== "period" && (
+                    <option value="">{t("الكل", "All")}</option>
+                  )}
+                  {(options as [string, string][]).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            <button className="campus-btn">
+              {t("تطبيق الفلاتر", "Apply filters")}
+            </button>
+          </form>
+        </details>
         <p>
           {t("آخر ٣٠ يومًا", "Last 30 days")} · {comparison[0].recent} /{" "}
           {t("الثلاثون السابقة", "previous 30 days")} · {comparison[0].previous}
@@ -400,15 +457,17 @@ export default async function Page({
             t("العمولة", "Net commission"),
             t("التاريخ", "Date"),
           ]}
-          rows={rows.map((r) => [
-            r.id,
-            r.title,
-            r.promo_code ?? "—",
-            localize(r.status, en),
-            fmt(r.due - r.refunded),
-            fmt(r.earned),
-            date(r.verified),
-          ])}
+          rows={rows
+            .slice(0, 25)
+            .map((r) => [
+              r.id,
+              r.title,
+              r.promo_code ?? "—",
+              localize(r.status, en),
+              fmt(r.due - r.refunded),
+              fmt(r.earned),
+              date(r.verified),
+            ])}
           empty={empty}
         />
         {pager(rows.length)}
@@ -442,7 +501,7 @@ export default async function Page({
     );
   } else if (tab === "earnings") {
     const rows =
-      await db`select * from campus_ledger where ambassador_id=${id} order by id desc limit 25 offset ${offset}`;
+      await db`select * from campus_ledger where ambassador_id=${id} order by id desc limit 26 offset ${offset}`;
     content = (
       <>
         {section}
@@ -456,15 +515,17 @@ export default async function Page({
             t("محجوز", "Reserved"),
             t("مسحوب", "Withdrawn"),
           ]}
-          rows={rows.map((r) => [
-            date(r.created_at),
-            localize(r.kind, en),
-            r.order_id ?? "—",
-            fmt(r.pending),
-            fmt(r.available),
-            fmt(r.reserved),
-            fmt(r.withdrawn),
-          ])}
+          rows={rows
+            .slice(0, 25)
+            .map((r) => [
+              date(r.created_at),
+              localize(r.kind, en),
+              r.order_id ?? "—",
+              fmt(r.pending),
+              fmt(r.available),
+              fmt(r.reserved),
+              fmt(r.withdrawn),
+            ])}
           empty={empty}
         />
         {pager(rows.length)}
@@ -472,7 +533,7 @@ export default async function Page({
     );
   } else if (tab === "withdrawals") {
     const rows =
-      await db`select id,method,amount,mask,status,reference,created_at from campus_withdrawals where ambassador_id=${id} order by id desc limit 25 offset ${offset}`;
+      await db`select id,method,amount,mask,status,reference,created_at from campus_withdrawals where ambassador_id=${id} order by id desc limit 26 offset ${offset}`;
     content = (
       <>
         {section}
@@ -486,7 +547,12 @@ export default async function Page({
             ],
           ]}
         />
-        {balance.available >= policy.minimum && (
+        {balance.available < policy.minimum ? (
+          <p className="campus-empty">
+            {t("متبقي", "Remaining")} {fmt(policy.minimum - balance.available)}{" "}
+            {t("على الحد الأدنى للسحب", "to reach the withdrawal minimum")}
+          </p>
+        ) : (
           <ActionForm
             action="withdraw"
             en={en}
@@ -549,7 +615,7 @@ export default async function Page({
             t("المرجع", "Reference"),
             "",
           ]}
-          rows={rows.map((r) => [
+          rows={rows.slice(0, 25).map((r) => [
             r.id,
             fmt(r.amount),
             r.method + " " + r.mask,
@@ -570,7 +636,11 @@ export default async function Page({
               ""
             ),
           ])}
-          empty={empty}
+          empty={
+            f.page === 1
+              ? t("لا توجد طلبات سحب سابقة", "No previous withdrawal requests")
+              : empty
+          }
         />
         {pager(rows.length)}
       </>
@@ -578,7 +648,7 @@ export default async function Page({
   } else if (tab === "kit") {
     const category = search.get("category") || "";
     const rows =
-      await db`select * from campus_assets where published and (${category}='' or category=${category}) and (${f.course}::int is null or course_id=${f.course}) order by id desc limit 25 offset ${offset}`;
+      await db`select * from campus_assets where published and (${category}='' or category=${category}) and (${f.course}::int is null or course_id=${f.course}) order by id desc limit 26 offset ${offset}`;
     content = (
       <>
         {section}
@@ -620,32 +690,34 @@ export default async function Page({
         </form>
         {!rows.length && <p>{empty}</p>}
         <div className="campus-grid">
-          {rows.map((r) => {
-            const body = String(r.body ?? "")
-              .replaceAll("{code}", profile.code)
-              .replaceAll("{link}", SITE_URL + "/?ref=" + profile.code);
-            return (
-              <article key={r.id} className="campus-card">
-                <small>{localize(r.category, en)}</small>
-                <h3>{r.title}</h3>
-                <p>{body}</p>
-                {body && (
-                  <Copy value={body} label={t("نسخ النص", "Copy text")} />
-                )}{" "}
-                {r.url && (
-                  <>
-                    <a href={r.url} target="_blank" rel="noreferrer">
-                      {t("معاينة", "Preview")}
-                    </a>{" "}
-                    ·{" "}
-                    <a download href={r.url}>
-                      {t("تنزيل", "Download")}
-                    </a>
-                  </>
-                )}
-              </article>
-            );
-          })}
+          {unavailable
+            ? sharing
+            : rows.slice(0, 25).map((r) => {
+                const body = String(r.body ?? "")
+                  .replaceAll("{code}", profile.code)
+                  .replaceAll("{link}", SITE_URL + "/?ref=" + profile.code);
+                return (
+                  <article key={r.id} className="campus-card">
+                    <small>{localize(r.category, en)}</small>
+                    <h3>{r.title}</h3>
+                    <p>{body}</p>
+                    {body && (
+                      <Copy value={body} label={t("نسخ النص", "Copy text")} />
+                    )}{" "}
+                    {r.url && (
+                      <>
+                        <a href={r.url} target="_blank" rel="noreferrer">
+                          {t("معاينة", "Preview")}
+                        </a>{" "}
+                        ·{" "}
+                        <a download href={r.url}>
+                          {t("تنزيل", "Download")}
+                        </a>
+                      </>
+                    )}
+                  </article>
+                );
+              })}
         </div>
         {pager(rows.length)}
       </>
@@ -653,7 +725,7 @@ export default async function Page({
   } else if (tab === "board") {
     const scope = search.get("scope") ?? "overall",
       rows =
-        await db`select s.full_name,p.university,count(o.id)::int sales from campus_profiles p join students s on s.id=p.student_id left join campus_orders o on o.ambassador_id=p.student_id and o.verified is not null and o.refunded<o.due and (${scope}<>'semester' or o.semester_id=${semester?.id ?? 0}) where p.visible and p.status='active' and (${scope}<>'university' or p.university=${profile.university}) group by p.student_id,s.full_name order by sales desc,p.student_id limit 25 offset ${offset}`;
+        await db`select s.full_name,p.university,count(o.id)::int sales from campus_profiles p join students s on s.id=p.student_id left join campus_orders o on o.ambassador_id=p.student_id and o.verified is not null and o.refunded<o.due and (${scope}<>'semester' or o.semester_id=${semester?.id ?? 0}) where p.visible and p.status='active' and (${scope}<>'university' or p.university=${profile.university}) group by p.student_id,s.full_name order by sales desc,p.student_id limit 26 offset ${offset}`;
     const campus = profile.leader
       ? await db`select count(distinct p.student_id)::int members,count(o.id)::int sales from campus_profiles p left join campus_orders o on o.ambassador_id=p.student_id and o.verified is not null and o.refunded<o.due where p.university=${profile.university} and p.status='active'`
       : [];
@@ -674,12 +746,14 @@ export default async function Page({
             t("الجامعة", "University"),
             t("المبيعات", "Sales"),
           ]}
-          rows={rows.map((r, i) => [
-            offset + i + 1,
-            r.full_name,
-            r.university,
-            r.sales,
-          ])}
+          rows={rows
+            .slice(0, 25)
+            .map((r, i) => [
+              offset + i + 1,
+              r.full_name,
+              r.university,
+              r.sales,
+            ])}
           empty={empty}
         />
         {pager(rows.length)}
@@ -698,8 +772,8 @@ export default async function Page({
     );
   } else if (tab === "awards") {
     const [awards, certs] = await Promise.all([
-      db`select a.title,s.name,a.created_at from campus_awards a join campus_semesters s on s.id=a.semester_id where ambassador_id=${id} order by a.id desc limit 25 offset ${offset}`,
-      db`select id,name,period,revoked from campus_certificates where ambassador_id=${id} order by created_at desc limit 25 offset ${offset}`,
+      db`select a.title,s.name,a.created_at from campus_awards a join campus_semesters s on s.id=a.semester_id where ambassador_id=${id} order by a.id desc limit 26 offset ${offset}`,
+      db`select id,name,period,revoked from campus_certificates where ambassador_id=${id} order by created_at desc limit 26 offset ${offset}`,
     ]);
     content = (
       <>
@@ -710,15 +784,13 @@ export default async function Page({
             t("الفصل", "Semester"),
             t("التاريخ", "Date"),
           ]}
-          rows={awards.map((r) => [
-            localize(r.title, en),
-            r.name,
-            date(r.created_at),
-          ])}
+          rows={awards
+            .slice(0, 25)
+            .map((r) => [localize(r.title, en), r.name, date(r.created_at)])}
           empty={empty}
         />
         <h3>{t("الشهادات", "Certificates")}</h3>
-        {certs.map((c) => (
+        {certs.slice(0, 25).map((c) => (
           <p key={c.id}>
             <Link href={localLink("/ambassadors/verify/" + c.id, l)}>
               {c.name} · {c.period}
@@ -730,13 +802,15 @@ export default async function Page({
     );
   } else if (tab === "notifications") {
     const rows =
-      await db`select message,created_at from campus_notices where student_id=${id} order by id desc limit 25 offset ${offset}`;
+      await db`select message,created_at from campus_notices where student_id=${id} order by id desc limit 26 offset ${offset}`;
     content = (
       <>
         {section}
         <Table
           headers={[t("التاريخ", "Date"), t("الرسالة", "Message")]}
-          rows={rows.map((r) => [date(r.created_at), localize(r.message, en)])}
+          rows={rows
+            .slice(0, 25)
+            .map((r) => [date(r.created_at), localize(r.message, en)])}
           empty={empty}
         />
         {pager(rows.length)}

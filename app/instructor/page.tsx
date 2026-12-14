@@ -1,4 +1,5 @@
 import { currentInstructor } from "../teaching/session";
+import BrandLogo from "../brand-logo";
 import InvitationGate from "./invitation";
 import Link from "next/link";
 import { getStudent } from "../student-session";
@@ -35,13 +36,18 @@ export default async function Page({
           </main>
         </>
       ) : (
-        <main className="container" style={{ paddingBlock: 80 }}>
-          <h1>مساحة المحاضر</h1>
-          <p>
-            لو دي أول مرة، افتح رابط دعوة التدريس اللي وصلك على بريدك
-            الإلكتروني.
-          </p>
-          <Link href="/signin?next=/instructor">تسجيل الدخول للمحاضرين</Link>
+        <main className="container" style={{ paddingBlock: 48, maxWidth: 680 }}>
+          <Link href="/">
+            <BrandLogo />
+          </Link>
+          <section className="student-empty">
+            <h1>مساحة المحاضر</h1>
+            <p>
+              لو دي أول مرة، افتح رابط دعوة التدريس اللي وصلك على بريدك
+              الإلكتروني.
+            </p>
+            <Link href="/signin?next=/instructor">تسجيل الدخول للمحاضرين</Link>
+          </section>
         </main>
       )}
     </InvitationGate>

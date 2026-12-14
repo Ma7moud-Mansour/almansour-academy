@@ -11,16 +11,23 @@ export default async function ProfilePanel({
   teacher,
   en,
   page,
+  from = "",
 }: {
   actor: Actor;
   teacher?: number;
   en: boolean;
   page?: unknown;
+  from?: string;
 }) {
   const lang = en ? "en" : "ar",
     path = actor.admin ? "/control/teaching/" + teacher : "/instructor";
-  const href = (page: number) =>
-    path + "?tab=public&lang=" + lang + "&page=" + page;
+  const href = (page: number, next = lang) => {
+    const q = new URLSearchParams(from);
+    q.set("lang", next);
+    q.set("tab", "public");
+    q.set(actor.admin ? "history" : "page", String(page));
+    return path + "?" + q;
+  };
   const n =
     typeof page === "string" && /^\d{1,5}$/.test(page)
       ? Math.max(1, Number(page))
@@ -52,13 +59,13 @@ export default async function ProfilePanel({
           <h1>{en ? "Public Profile" : "الملف الشخصي العام"}</h1>
         </div>
         <div className="teaching-header-links">
-          <Link className="teaching-ghost-btn" href={path + "?lang=" + lang}>
-            {en ? "Back to dashboard" : "العودة للوحة التحكم"}
-          </Link>
           <Link
             className="teaching-ghost-btn"
-            href={path + "?tab=public&lang=" + (en ? "ar" : "en")}
+            href={path + "?" + (from || "lang=" + lang)}
           >
+            {en ? "Back to dashboard" : "العودة للوحة التحكم"}
+          </Link>
+          <Link className="teaching-ghost-btn" href={href(n, en ? "ar" : "en")}>
             {en ? "العربية" : "English"}
           </Link>
         </div>
@@ -83,7 +90,7 @@ export default async function ProfilePanel({
       </Editor>
       <nav className="campus-pager">
         {n > 1 && <Link href={href(n - 1)}>{en ? "Newer" : "الأحدث"}</Link>}
-        {(data.history.length === 20 || data.events.length === 20) && (
+        {data.hasNext && (
           <Link href={href(n + 1)}>{en ? "Older" : "الأقدم"}</Link>
         )}
       </nav>

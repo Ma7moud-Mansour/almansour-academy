@@ -7,7 +7,7 @@ export default function SiteFooter({ en = false }: { en?: boolean }) {
     <footer className="site-footer">
       <div className="container footer-grid">
         <div className="footer-brand">
-          <Link href="/" className="brand" aria-label="منصة المنصور — الرئيسية">
+          <Link href="/" className="brand">
             <BrandLogo />
           </Link>
           <p>

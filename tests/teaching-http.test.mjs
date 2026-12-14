@@ -390,12 +390,24 @@ test(
     await page.getByRole("button", { name: "تقديم كورس جديد" }).click();
     await page.getByText("تم الحفظ ✓").waitFor();
     await page.goto(origin + "/control/teaching?tab=requests");
-    await page.locator("summary").filter({ hasText: "مراجعة" }).first().click();
-    await page.locator(".teaching-action select").selectOption("approved");
+    await page
+      .getByRole("button", { name: /مراجعة التغييرات/ })
+      .first()
+      .click();
+    await page
+      .locator(".report-detail:visible select[name=status]")
+      .selectOption("approved");
     await page.locator("[name=feedback]").fill("Approved");
-    page.on("dialog", (dialog) => dialog.accept());
-    await page.getByRole("button", { name: "مراجعة" }).click();
-    await page.getByText("approved", { exact: true }).first().waitFor();
+    await page.getByRole("button", { name: "مراجعة", exact: true }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "تأكيد" })
+      .click();
+    await page
+      .locator(".report-entry")
+      .getByText("معتمد", { exact: true })
+      .first()
+      .waitFor();
     const [course] = await db`select id,slug,published from courses`;
     assert.equal(course.published, true);
     for (const [suffix, expected] of [
@@ -465,7 +477,12 @@ test(
       if (process.env.PROFILE_PREVIEW) {
         await page.evaluate(async () => {
           window.scrollTo({ top: 0, behavior: "instant" });
-          await Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {})));
+          await Promise.all(
+            document
+              .getAnimations()
+              .filter((a) => a instanceof CSSTransition)
+              .map((a) => a.finished.catch(() => {})),
+          );
         });
         await page.screenshot({ path: "profile-" + width + ".png" });
       }
@@ -628,7 +645,7 @@ test(
         '.control-navigation a[href="/control/ambassadors/applications"]',
       )
       .click();
-    await page.locator(".recruit-admin-table").first().waitFor();
+    await page.getByText("لا توجد طلبات مطابقة للبحث الحالي.").waitFor();
     assert.equal(
       await page.locator(".recruit-admin > .campus-tabs a:visible").count(),
       5,
@@ -657,7 +674,10 @@ test(
     await drawer.locator('input[name="search"]').fill("Test");
     await drawer.getByRole("button", { name: "Apply" }).click();
     await page.waitForURL(/search=Test/);
-    assert.equal(await drawer.locator(".teaching-chip").innerText(), "Search: Test");
+    assert.equal(
+      await drawer.locator(".teaching-chip").innerText(),
+      "Search: Test",
+    );
     await drawer.locator('input[name="search"]').waitFor({ state: "visible" });
     await page.locator(".teaching-clear-link").click();
     await page.waitForURL("**/control/teaching?tab=people&lang=en");
@@ -790,7 +810,8 @@ test(
         const self = await api({ action: "public.read" }, instructorCookie);
         assert.equal((await self.json()).teacher, row.id);
         assert.equal(
-          (await api({ action: "public.read", teacher: 1 }, instructorCookie)).status,
+          (await api({ action: "public.read", teacher: 1 }, instructorCookie))
+            .status,
           400,
         );
         const report = (cookie) =>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import BrandLogo from "./brand-logo";
 import type { CurrentStudent } from "./student-session";
 
@@ -12,6 +12,21 @@ export default function StudentHeader({
   student: CurrentStudent;
 }) {
   const [menu, setMenu] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const links = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    links.current?.querySelector("a")?.focus();
+    function close(e: PointerEvent) {
+      if (
+        !links.current?.contains(e.target as Node) &&
+        !toggle.current?.contains(e.target as Node)
+      )
+        setMenu(false);
+    }
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [menu]);
   const pathname = usePathname();
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
@@ -19,27 +34,50 @@ export default function StudentHeader({
 
   return (
     <header className="student-header">
-      <nav className="container" aria-label="تنقل حساب الطالب">
+      <nav
+        onBlur={(e) => {
+          if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
+            setMenu(false);
+        }}
+        onKeyDown={(e) => {
+          if (menu && e.key === "Escape") {
+            setMenu(false);
+            toggle.current?.focus();
+          }
+        }}
+        className="container"
+        aria-label="تنقل حساب الطالب"
+      >
         <Link
           href="/"
           className="student-header-brand"
-          aria-label="منصة المنصور — الرئيسية"
           onClick={() => setMenu(false)}
         >
           <BrandLogo compact />
         </Link>
 
-        <div className={`student-header-links${menu ? " open" : ""}`}>
-          <Link href="/instructor" onClick={()=>setMenu(false)}>مساحة المحاضر</Link>
-          <Link
-            href="/courses"
-            className={isActive("/courses") ? "active" : undefined}
-            aria-current={isActive("/courses") ? "page" : undefined}
-            onClick={() => setMenu(false)}
-          >
-            الكورسات
-          </Link>
-          <Link href="/instructors" onClick={()=>setMenu(false)}>محاضرونا</Link>
+        <button
+          type="button"
+          className="student-menu-btn"
+          onClick={() => setMenu((v) => !v)}
+          aria-label={menu ? "إغلاق القائمة" : "فتح القائمة"}
+          ref={toggle}
+          aria-controls="student-links"
+          aria-expanded={menu}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {menu ? (
+              <path d="m6 6 12 12M18 6 6 18" />
+            ) : (
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            )}
+          </svg>
+        </button>
+        <div
+          ref={links}
+          id="student-links"
+          className={`student-header-links${menu ? " open" : ""}`}
+        >
           <Link
             href="/dashboard"
             className={
@@ -52,6 +90,23 @@ export default function StudentHeader({
           >
             كورساتي
           </Link>
+          {student.teaches && (
+            <Link href="/instructor" onClick={() => setMenu(false)}>
+              مساحة المحاضر
+            </Link>
+          )}
+          <Link
+            href="/courses"
+            className={isActive("/courses") ? "active" : undefined}
+            aria-current={isActive("/courses") ? "page" : undefined}
+            onClick={() => setMenu(false)}
+          >
+            الكورسات
+          </Link>
+          <Link href="/instructors" onClick={() => setMenu(false)}>
+            محاضرونا
+          </Link>
+
           <Link
             href="/results"
             className={isActive("/results") ? "active" : undefined}
@@ -84,22 +139,6 @@ export default function StudentHeader({
             <button type="submit">تسجيل الخروج</button>
           </form>
         </div>
-
-        <button
-          type="button"
-          className="student-menu-btn"
-          onClick={() => setMenu((v) => !v)}
-          aria-label={menu ? "إغلاق القائمة" : "فتح القائمة"}
-          aria-expanded={menu}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            {menu ? (
-              <path d="m6 6 12 12M18 6 6 18" />
-            ) : (
-              <path d="M4 7h16M4 12h16M4 17h16" />
-            )}
-          </svg>
-        </button>
       </nav>
     </header>
   );

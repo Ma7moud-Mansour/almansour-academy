@@ -32,6 +32,9 @@ async function fetchPage(page: number, query: string) {
 }
 export default function StudentsPanel() {
   const [students, setStudents] = useState<Student[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [editing, setEditing] = useState<Student | null>(null);
   const [managingAccess, setManagingAccess] = useState<Student | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Student | null>(null);
@@ -45,22 +48,35 @@ export default function StudentsPanel() {
   }, []);
   const load = useCallback(async () => {
     const id = ++seq.current;
-    const data = await fetchPage(page, query);
-    if (id === seq.current) {
-      setStudents(data.students);
-      setMore(data.hasMore);
+    setLoading(true);
+    setLoadError("");
+    try {
+      const data = await fetchPage(page, query);
+      if (id === seq.current) {
+        setStudents(data.students);
+        setMore(data.hasMore);
+        setLoaded(true);
+      }
+    } catch (error) {
+      if (id === seq.current) {
+        setLoadError(
+          error instanceof Error
+            ? error.message
+            : "تعذر تحميل الطلاب. راجع الاتصال وأعد المحاولة.",
+        );
+      }
+    } finally {
+      if (id === seq.current) setLoading(false);
     }
   }, [page, query]);
   useEffect(() => {
-    const timer = setTimeout(
-      () => load().catch((error) => setMessage(error.message)),
-      200,
-    );
+    const timer = setTimeout(() => void load(), 200);
     return () => {
       clearTimeout(timer);
       invalidate();
     };
   }, [load, invalidate]);
+  const ready = loaded && !loading && !loadError;
   const visibleStudents = students;
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -141,10 +157,23 @@ export default function StudentsPanel() {
   }
 
   return (
-    <section className="admin-section" id="students">
+    <section className="admin-section" id="students" aria-busy={loading}>
+      {loading && (
+        <p role="status">
+          {students.length ? "جارٍ تحديث قائمة الطلاب…" : "جارٍ التحميل…"}
+        </p>
+      )}
+      {loadError && (
+        <p role="alert">
+          {loadError} {students.length > 0 && "تظهر آخر نتيجة متاحة."}{" "}
+          <button type="button" onClick={() => void load()}>
+            إعادة المحاولة
+          </button>
+        </p>
+      )}
       <div className="admin-section-head">
         <div>
-          <small>{visibleStudents.length} طالب في الصفحة</small>
+          {ready && <small>{visibleStudents.length} طالب في الصفحة</small>}
           <h2>الطلاب المسجلون</h2>
         </div>
         <div className="admin-list-tools">
@@ -208,7 +237,7 @@ export default function StudentsPanel() {
             </div>
           </article>
         ))}
-        {!visibleStudents.length && (
+        {ready && !visibleStudents.length && (
           <p className="empty-admin-row">
             {query
               ? "لا توجد نتائج مطابقة للبحث."

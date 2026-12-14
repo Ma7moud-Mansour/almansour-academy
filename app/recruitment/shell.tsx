@@ -7,6 +7,54 @@ import { withLang, type RecruitmentLang } from "./constants";
 import "./recruitment.css";
 import "../campus/campus.css";
 
+import localFont from "next/font/local";
+// Preload Arabic and Latin Tajawal faces for this route to avoid late font swaps in both languages.
+const arabic = localFont({
+  src: [
+    {
+      path: "../../node_modules/@fontsource/tajawal/files/tajawal-arabic-400-normal.woff2",
+      weight: "400",
+    },
+    {
+      path: "../../node_modules/@fontsource/tajawal/files/tajawal-arabic-500-normal.woff2",
+      weight: "500",
+    },
+    {
+      path: "../../node_modules/@fontsource/tajawal/files/tajawal-arabic-700-normal.woff2",
+      weight: "700",
+    },
+    {
+      path: "../../node_modules/@fontsource/tajawal/files/tajawal-arabic-800-normal.woff2",
+      weight: "800",
+    },
+  ],
+  display: "optional",
+  adjustFontFallback: false,
+  fallback: ["Arial", "sans-serif"],
+});
+const latin = localFont({
+  src: [
+    {
+      path: "../../node_modules/@fontsource/tajawal/files/tajawal-latin-400-normal.woff2",
+      weight: "400",
+    },
+    {
+      path: "../../node_modules/@fontsource/tajawal/files/tajawal-latin-500-normal.woff2",
+      weight: "500",
+    },
+    {
+      path: "../../node_modules/@fontsource/tajawal/files/tajawal-latin-700-normal.woff2",
+      weight: "700",
+    },
+    {
+      path: "../../node_modules/@fontsource/tajawal/files/tajawal-latin-800-normal.woff2",
+      weight: "800",
+    },
+  ],
+  display: "optional",
+  adjustFontFallback: false,
+  fallback: ["Arial", "sans-serif"],
+});
 export { withLang };
 
 export function RecruitmentShell({
@@ -32,17 +80,19 @@ export function RecruitmentShell({
   const year = new Date().getFullYear();
 
   return (
-    <div className="recruit" lang={lang} dir={en ? "ltr" : "rtl"}>
+    <div
+      className="recruit"
+      style={{
+        fontFamily: en
+          ? `${latin.style.fontFamily}, ${arabic.style.fontFamily}, Arial, sans-serif`
+          : `${arabic.style.fontFamily}, ${latin.style.fontFamily}, Arial, sans-serif`,
+      }}
+      lang={lang}
+      dir={en ? "ltr" : "rtl"}
+    >
       <header className="recruit-header campus-head">
         <div className="recruit-wrap recruit-header-inner">
-          <Link
-            href={withLang(homeHref, lang)}
-            className="brand"
-            aria-label={t(
-              "أكاديمية المنصور — سفراء الجامعات",
-              "El Mansour Academy — Campus Ambassadors",
-            )}
-          >
+          <Link href={withLang(homeHref, lang)} className="brand">
             <BrandLogo
               en={en}
               subtitle={en ? "Campus Ambassadors" : "سفراء الجامعات"}
@@ -62,10 +112,7 @@ export function RecruitmentShell({
             <Link href={withLang(homeHref + "#faq", lang)}>
               {t("الأسئلة الشائعة", "FAQ")}
             </Link>
-            <Link
-              className="recruit-nav-cta"
-              href={withLang(applyHref, lang)}
-            >
+            <Link className="recruit-nav-cta" href={withLang(applyHref, lang)}>
               {t("قدّم الآن", "Apply Now")}
             </Link>
             <Link
@@ -84,11 +131,7 @@ export function RecruitmentShell({
       <footer className="site-footer campus-footer">
         <div className="container footer-grid">
           <div className="footer-brand">
-            <a
-              href={academyOrigin + "/"}
-              className="brand"
-              aria-label={t("أكاديمية المنصور", "El Mansour Academy")}
-            >
+            <a href={academyOrigin + "/"} className="brand">
               <BrandLogo
                 en={en}
                 subtitle={en ? "El Mansour Academy" : "منصة المنصور"}

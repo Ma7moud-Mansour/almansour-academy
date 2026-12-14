@@ -85,11 +85,7 @@ export function Frame({
     <div className="campus" lang={l} dir={en ? "ltr" : "rtl"}>
       <header className="campus-head">
         <div>
-          <Link
-            href={academyOrigin + "/"}
-            className="brand"
-            aria-label={t("منصة المنصور — الرئيسية", "El Mansour Academy home")}
-          >
+          <Link href={academyOrigin + "/"} className="brand">
             <BrandLogo
               en={en}
               subtitle={en ? "Campus Ambassadors" : "سفراء المنصور"}
@@ -125,11 +121,7 @@ export function Frame({
       <footer className="site-footer campus-footer">
         <div className="container footer-grid">
           <div className="footer-brand">
-            <Link
-              href={academyOrigin + "/"}
-              className="brand"
-              aria-label={t("الرئيسية", "Academy home")}
-            >
+            <Link href={academyOrigin + "/"} className="brand">
               <BrandLogo en={en} />
             </Link>
             <p>

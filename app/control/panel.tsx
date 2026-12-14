@@ -23,21 +23,37 @@ const editableResources: Resource[] = ["testimonials", "faqs"];
 
 export default function AdminPanel() {
   const [content, setContent] = useState<Content>(empty);
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [editing, setEditing] = useState<{ resource: Resource; item?: Item } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ resource: Resource; id: number } | null>(null);
-  const [message, setMessage] = useState("جاري تحميل المحتوى...");
+  const [message, setMessage] = useState("");
 
   const load = useCallback(async () => {
-    const response = await fetch("/api/admin/content", { cache: "no-store" });
-    const data = await response.json() as Content & { error?: string };
-    if (!response.ok) throw new Error(data.error || "تعذر تحميل المحتوى");
-    setContent(data); setMessage("");
+    setLoading(true);
+    setLoadError("");
+    try {
+      const response = await fetch("/api/admin/content", { cache: "no-store" });
+      const data = (await response.json()) as Content & { error?: string };
+      if (!response.ok) throw new Error(data.error || "تعذر تحميل المحتوى");
+      setContent(data);
+      setLoaded(true);
+    } catch (error) {
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : "تعذّر تحميل المحتوى. راجع الاتصال وأعد المحاولة.",
+      );
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     // Loading remote state is the synchronization this effect owns.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    load().catch((error) => setMessage(error.message));
+    void load();
   }, [load]);
 
   async function confirmRemove() {
@@ -59,15 +75,19 @@ export default function AdminPanel() {
     setEditing(null); setMessage("تم حفظ التغييرات بنجاح"); await load();
   }
 
-  return <>
+  const ready = loaded && !loading && !loadError;
+
+  return <div aria-busy={loading}>
+    {loading && <p role="status">{loaded ? "جارٍ تحديث المحتوى…" : "جارٍ تحميل المحتوى…"}</p>}
+    {loadError && <p role="alert">{loadError} {loaded && "تظهر آخر نتيجة متاحة."} <button type="button" onClick={() => void load()}>إعادة المحاولة</button></p>}
     {message && <div className="admin-message">{message}</div>}
     {editableResources.map((resource) => <section className="admin-section" id={resource} key={resource}>
-      <div className="admin-section-head"><div><small>{content[resource].length} عنصر</small><h2>{definitions[resource].title}</h2></div><button onClick={() => setEditing({ resource })}>+ إضافة جديد</button></div>
+      <div className="admin-section-head"><div>{ready && <small>{content[resource].length} عنصر</small>}<h2>{definitions[resource].title}</h2></div><button type="button" onClick={() => setEditing({ resource })}>+ إضافة جديد</button></div>
       <div className="admin-list">{content[resource].map((item) => <article key={item.id}>
         <div className={item.published ? "status live" : "status"}>{item.published ? "منشور" : "مسودة"}</div>
         <div className="admin-item-copy"><b>{String(item.title || item.question || item.studentName)}</b><p>{String(item.description || item.answer || item.quote || "")}</p></div>
-        <div className="admin-actions"><button onClick={() => setEditing({ resource, item })}>تعديل</button><button className="danger" onClick={() => setPendingDelete({ resource, id: item.id })}>حذف</button></div>
-      </article>)}</div>
+        <div className="admin-actions"><button type="button" onClick={() => setEditing({ resource, item })}>تعديل</button><button type="button" className="danger" onClick={() => setPendingDelete({ resource, id: item.id })}>حذف</button></div>
+      </article>)}{ready && !content[resource].length && <p className="empty-admin-row">لا توجد عناصر مسجلة في هذا القسم حتى الآن.</p>}</div>
     </section>)}
 
     {editing && <AccessibleModal onClose={() => setEditing(null)} labelledBy="public-content-editor-title"><form onSubmit={save}>
@@ -87,5 +107,5 @@ export default function AdminPanel() {
       onConfirm={confirmRemove}
       onCancel={() => setPendingDelete(null)}
     />
-  </>;
+  </div>;
 }

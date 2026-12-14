@@ -305,6 +305,10 @@ export default function AssessmentForm({
                 </b>
                 <div
                   className="assessment-progress-bar"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={progressPercent}
                   aria-label={`تمت الإجابة على ${progressPercent}% من الأسئلة`}
                 >
                   <span style={{ width: `${progressPercent}%` }} />

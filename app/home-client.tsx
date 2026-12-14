@@ -38,8 +38,8 @@ const Icon = ({ name }: { name: string }) => {
 };
 
 type PublicCourse = {
-  instructorSlug:string|null;
-  instructorName:string|null;
+  instructorSlug: string | null;
+  instructorName: string | null;
   id: number;
   title: string;
   slug: string;
@@ -96,7 +96,9 @@ export default function HomeClient({
   const go = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
   };
-  const sampleCourseHref = courses[0] ? `/courses/${courses[0].slug}` : "/courses";
+  const sampleCourseHref = courses[0]
+    ? `/courses/${courses[0].slug}`
+    : "/instructors";
 
   return (
     <main dir="rtl">
@@ -114,8 +116,12 @@ export default function HomeClient({
               خلال كورسات متدرجة مصممة لتناسب طالب الجامعة.
             </p>
             <div className="hero-actions">
-              <Link className="primary" href="/courses">
-                استكشف الكورسات <Icon name="arrow" />
+              <Link
+                className="primary"
+                href={courses.length ? "/courses" : "/instructors"}
+              >
+                {courses.length ? "استكشف الكورسات" : "تعرّف على محاضرينا"}{" "}
+                <Icon name="arrow" />
               </Link>
               <button
                 type="button"
@@ -165,11 +171,11 @@ export default function HomeClient({
               <pre>
                 <span>01</span> <b>def</b> <em>start_journey</em>():
                 {`\n`}
-                <span>02</span>   dream = <q>&quot;مبرمج&quot;</q>
+                <span>02</span>{"   "}dream = <q>&quot;مبرمج&quot;</q>
                 {`\n`}
-                <span>03</span>   effort = <q>&quot;كل يوم&quot;</q>
+                <span>03</span>{"   "}effort = <q>&quot;كل يوم&quot;</q>
                 {`\n`}
-                <span>04</span>   <b>return</b> dream + effort
+                <span>04</span>{"   "}<b>return</b> dream + effort
                 {`\n\n`}
                 <span>06</span> start_journey()
                 <i className="cursor" />
@@ -276,7 +282,14 @@ export default function HomeClient({
                     {course.categoryName || course.tag || course.level}
                   </span>
                   <h3>{course.title}</h3>
-                  {course.instructorSlug && <Link className="course-author" href={`/instructors/${course.instructorSlug}`}>{course.instructorName}</Link>}
+                  {course.instructorSlug && (
+                    <Link
+                      className="course-author"
+                      href={`/instructors/${course.instructorSlug}`}
+                    >
+                      {course.instructorName}
+                    </Link>
+                  )}
                   <p>{course.description}</p>
                   <div className="course-meta">
                     <span>
@@ -306,13 +319,17 @@ export default function HomeClient({
             {!courses.length && (
               <div className="student-empty">
                 <h3>الكورسات هتتنشر هنا قريبًا</h3>
-                <p>شغالين حاليًا على تجهيز أول دفعة كورسات عملية.</p>
+                <a href="https://wa.me/201099602388">
+                  اسأل عن مواعيد الدفعة الأولى
+                </a>
               </div>
             )}
           </div>
-          <div className="all-courses-link">
-            <Link href="/courses">عرض كل الكورسات</Link>
-          </div>
+          {!!courses.length && (
+            <div className="all-courses-link">
+              <Link href="/courses">عرض كل الكورسات</Link>
+            </div>
+          )}
         </div>
       </section>
 
@@ -351,17 +368,23 @@ export default function HomeClient({
           <div className="method-panel">
             <div className="lesson-head">
               <span>معاينة تجربة التعلم</span>
-              <b>{courses[0]?.title || "أساسيات الـ Python"}</b>
+              <b>{courses[0]?.title || "تعرّف على فريق التدريس"}</b>
             </div>
             <Link
               href={sampleCourseHref}
               className="video-box"
-              aria-label="تصفح محتوى الكورس والمعاينات المجانية"
+              aria-label={
+                courses.length
+                  ? "تصفح محتوى الكورس والمعاينات المجانية"
+                  : "تعرّف على فريق التدريس"
+              }
             >
               <span className="video-play-btn" aria-hidden="true">
                 <Icon name="play" />
               </span>
-              <span className="video-duration">استكشف المنهج</span>
+              <span className="video-duration">
+                {courses.length ? "استكشف المنهج" : "المحاضرون"}
+              </span>
             </Link>
             <div className="progress-label">
               <b>تقدمك في المسار</b>
@@ -394,10 +417,7 @@ export default function HomeClient({
           {testimonials.length ? (
             <div className="review-grid">
               {testimonials.map((r, i) => (
-                <article
-                  className="review-card"
-                  key={`${r.studentName}-${i}`}
-                >
+                <article className="review-card" key={`${r.studentName}-${i}`}>
                   <div className="stars" aria-label="تقييم 5 من 5">
                     ★★★★★
                   </div>
@@ -408,7 +428,7 @@ export default function HomeClient({
                       <b>{r.studentName}</b>
                       <small>{r.studentLevel}</small>
                     </div>
-                    <em>{String(i + 1).padStart(2, "0")}</em>
+                    <em aria-hidden="true">{String(i + 1).padStart(2, "0")}</em>
                   </div>
                 </article>
               ))}
@@ -416,7 +436,9 @@ export default function HomeClient({
           ) : (
             <div className="student-empty">
               <h3>آراء الطلاب هتظهر هنا قريبًا</h3>
-              <p>بننشر فقط التجارب الحقيقية اللي اتأكدنا منها بعد تجربة الكورسات.</p>
+              <p>
+                بننشر فقط التجارب الحقيقية اللي اتأكدنا منها بعد تجربة الكورسات.
+              </p>
             </div>
           )}
         </div>
@@ -470,8 +492,7 @@ export default function HomeClient({
           </div>
           <div className="cta-actions">
             <a href="tel:01099602388" className="cta-white">
-              <span dir="ltr">01099602388</span>{" "}
-              <small>للحجز والاستفسار</small>
+              <span dir="ltr">01099602388</span> <small>للحجز والاستفسار</small>
             </a>
             <a
               href="https://wa.me/201099602388"

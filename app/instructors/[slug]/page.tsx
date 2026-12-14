@@ -17,7 +17,12 @@ import s from "../people.module.css";
 export const dynamic = "force-dynamic";
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ lang?: string }>;
+  searchParams: Promise<{
+    lang?: string;
+    q?: string;
+    field?: string;
+    page?: string;
+  }>;
 };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const row = await lookup((await params).slug);
@@ -42,11 +47,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Page({ params, searchParams }: Props) {
   const { slug } = await params,
     en = (await searchParams).lang === "en";
+  const query = await searchParams;
+  const context = new URLSearchParams();
+  for (const key of ["q", "field", "page"] as const) {
+    const v = query[key];
+    if (typeof v === "string" && v) context.set(key, v.slice(0, 100));
+  }
+  const returning = context.size > 0;
+  function suffix(english: boolean) {
+    const p = new URLSearchParams(context);
+    if (english) p.set("lang", "en");
+    return p.size ? "?" + p : "";
+  }
   const row = await lookup(slug);
   if (!row) notFound();
   const p = row.person,
     path = "/instructors/" + p.slug;
-  if (p.slug !== slug) redirect(path + (en ? "?lang=en" : ""));
+  if (p.slug !== slug) redirect(path + suffix(en));
   const [student, courses, request] = await Promise.all([
     getStudent(),
     getPublicCourses(row.teacher),
@@ -65,7 +82,11 @@ export default async function Page({ params, searchParams }: Props) {
     sameAs: links.map((k) => p[k]).filter(Boolean),
   };
   return (
-    <main className={s.profilePage} dir={en ? "ltr" : "rtl"} lang={en ? "en" : "ar"}>
+    <main
+      className={s.profilePage}
+      dir={en ? "ltr" : "rtl"}
+      lang={en ? "en" : "ar"}
+    >
       <SiteHeader student={student} en={en} />
       <script
         nonce={request.get("x-nonce") || undefined}
@@ -76,14 +97,25 @@ export default async function Page({ params, searchParams }: Props) {
       />
       <div className={`container ${s.catalogSection}`}>
         <div className={s.toolbar}>
-          <Link href={en ? "/instructors?lang=en" : "/instructors"}>
-            {en ? "← All instructors" : "→ كل المحاضرين"}
+          <Link
+            href={
+              "/instructors" +
+              suffix(en) +
+              (returning ? "#person-" + p.slug : "")
+            }
+          >
+            {returning
+              ? en
+                ? "← Back to results"
+                : "→ رجوع للنتائج"
+              : en
+                ? "← All instructors"
+                : "→ كل المحاضرين"}
           </Link>
-          <Link href={path + (en ? "" : "?lang=en")}>
-            {en ? "العربية" : "English"}
-          </Link>
+          <Link href={path + suffix(!en)}>{en ? "العربية" : "English"}</Link>
         </div>
         <ProfileView
+          alternatives={!p.courseCount && (await getPublicCourses()).length > 0}
           person={p}
           en={en}
           actions={<Share en={en} name={p.name} url={url} />}

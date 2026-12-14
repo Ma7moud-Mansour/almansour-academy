@@ -132,6 +132,10 @@ export async function proxy(request: NextRequest) {
         join teaching_directory d using(teacher) where s.slug=${slug}`;
       if (current && current.slug !== slug) {
         const to = new URL("/instructors/" + current.slug, SITE_URL);
+        for (const key of ["q", "field", "page"] as const) {
+          const val = request.nextUrl.searchParams.get(key);
+          if (val) to.searchParams.set(key, val.slice(0, 100));
+        }
         if (request.nextUrl.searchParams.get("lang") === "en")
           to.searchParams.set("lang", "en");
         return NextResponse.redirect(to, {

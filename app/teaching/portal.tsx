@@ -1,18 +1,22 @@
+import { DetailValues } from "../detail-values";
 import ProfilePanel from "./profile-panel";
-import {statuses} from "./bio";
+import { statuses } from "./bio";
 import Link from "next/link";
 import { getClient } from "@/db";
-import { report, size } from "./reports";
+import { report } from "./reports";
+import { allowed, reportOptions } from "./report-options";
+import { ReportTable, Comparison } from "./report-table";
+
 import type { Actor } from "./service";
-import { Action, Lessons, type Lesson } from "./actions";
 import {
-  amount,
-  Metrics,
-  Table,
-  language,
-  translate,
-  type Query,
-} from "../campus/ui";
+  Action,
+  Lessons,
+  PromoFields,
+  PriceShortcut,
+  OperationNotice,
+  type Lesson,
+} from "./actions";
+import { amount, Metrics, language, translate, type Query } from "../campus/ui";
 import { ProgramError } from "../campus/rules";
 import "./portal.css";
 
@@ -81,7 +85,7 @@ const instructorGroups: TabGroup[] = [
     en: "Overview & Courses",
     tabs: [
       ["overview", "نظرة عامة", "Overview"],
-      ["public","الملف الشخصي العام","Public Profile"],
+      ["public", "الملف الشخصي العام", "Public Profile"],
       ["courses", "الكورسات", "Courses"],
       ["requests", "الموافقات", "Approvals"],
       ["students", "الطلاب", "Students"],
@@ -113,8 +117,8 @@ const instructorGroups: TabGroup[] = [
 
 const tabDescriptions: Record<string, [string, string]> = {
   overview: [
-    "ملخص الأداء الشهري وصافي التحصيل والأرباح عبر المحاضرين والكورسات.",
-    "Monthly summary of collections, net revenue, and profit.",
+    "ملخص الأداء وصافي التحصيل والأرباح عبر المحاضرين والكورسات.",
+    "Summary of collections, net revenue, and profit.",
   ],
   people: [
     "دعوة المحاضرين الجدد، ضبط صلاحيات التعديل، إدارة الحالة، وتحديث الاتفاقات.",
@@ -196,11 +200,41 @@ function statusTone(val: string): string {
     return "is-good";
   if (["pending", "draft", "changes", "reserved", "processing"].includes(v))
     return "is-warn";
-  if (["rejected", "suspended", "deactivated", "failed", "reversed", "cancelled"].includes(v))
+  if (
+    [
+      "rejected",
+      "suspended",
+      "deactivated",
+      "failed",
+      "reversed",
+      "cancelled",
+    ].includes(v)
+  )
     return "is-bad";
   return "";
 }
 const labels: Record<string, string> = {
+  current_price: "السعر الحالي",
+  current_version: "الإصدار الحالي",
+  id: "الرقم",
+  instructor_name: "اسم المحاضر",
+  lessons: "المحاضرات",
+  module: "الوحدة",
+  minutes: "الدقائق",
+  video: "الفيديو",
+  attachment: "المرفق",
+  text: "المحتوى",
+  fixed: "خصم ثابت",
+  tag: "المادة",
+  requirements: "المتطلبات",
+  thumbnail: "الغلاف",
+  updated: "آخر تحديث",
+  payment: "الدفع",
+  approver: "المعتمد",
+  creator: "المنشئ",
+  void: "ملغى",
+  reversed_at: "وقت العكس",
+  entity: "السجل",
   gross: "السعر الأصلي",
   discount: "الخصومات",
   due: "المحصّل",
@@ -294,7 +328,7 @@ const labels: Record<string, string> = {
   enrolled_at: "تاريخ الاشتراك",
 };
 const moneyKeys =
-  "gross discount due refunded net fees ambassador finalized paid reserved balance commission expenses earnings profit overhead loss price amount estimate budget cash subsidy referral_shift fixed_discount minimum promo_discount original_commission settled_cash costs".split(
+  "current_price gross discount due refunded net fees ambassador finalized paid reserved balance commission expenses earnings profit overhead loss price amount estimate budget cash subsidy referral_shift fixed_discount minimum promo_discount original_commission settled_cash costs".split(
     " ",
   );
 function input(
@@ -316,340 +350,705 @@ function input(
     </label>
   );
 }
-function select(name: string, label: string, values: string) {
+type Row = Record<string, unknown>;
+const statusOptions: Record<string, string> = {
+  people: "active invited suspended deactivated",
+  requests: "pending changes rejected approved draft",
+  students: "active completed suspended cancelled",
+  sales: "confirmed partial refunded",
+  payouts: "reserved paid failed reversed cancelled",
+  expenses: "draft",
+  reconcile:
+    "missing_fee refund_mismatch referral_mismatch open adjustment balanced",
+};
+function word(k: string, en: boolean) {
+  const ar: Record<string, string> = {
+    active: "نشط",
+    approved: "معتمد",
+    invited: "مدعو",
+    deactivated: "ملغى",
+    suspended: "موقوف",
+    changes: "طلب تعديلات",
+    rejected: "مرفوض",
+    pending: "قيد المراجعة",
+    draft: "مسودة",
+    reserved: "محجوز",
+    paid: "تم التحويل",
+    failed: "فشل",
+    reversed: "معكوس",
+    cancelled: "ملغى",
+    content: "محتوى",
+    price: "سعر",
+    promo: "خصم",
+    edit: "تحرير",
+    read: "قراءة فقط",
+    platform: "المنصة",
+    teacher: "المحاضر",
+    shared: "مشترك",
+    yes: "نعم",
+    no: "لا",
+    global: "عام",
+    course: "كورس",
+    charge: "رسوم",
+    reverse: "رد الرسوم",
+    marketing: "تسويق",
+    hosting: "استضافة",
+    video: "فيديو",
+    support: "دعم",
+    tools: "أدوات",
+    maintenance: "صيانة",
+    admin: "إدارة",
+    domain: "نطاق",
+    partial: "مرتجع جزئي",
+    refunded: "مسترد",
+    confirmed: "مؤكد",
+    completed: "مكتمل",
+    revoked: "ملغى",
+    expired: "منتهي",
+    missing_fee: "رسوم غير موثقة",
+    refund_mismatch: "فرق استرداد",
+    referral_mismatch: "فرق إحالة",
+    open: "مفتوح",
+    adjustment: "تسوية مطلوبة",
+    balanced: "مطابق",
+  };
+  return en ? k.replaceAll("_", " ") : (ar[k] ?? k);
+}
+function select(
+  name: string,
+  label: string,
+  values: string,
+  initial = "",
+  en = false,
+) {
   return (
     <label>
       {label}
-      <select name={name}>
+      <select name={name} required defaultValue={initial}>
+        <option value="" disabled>
+          {en ? "Choose…" : "اختر…"}
+        </option>
         {values.split(" ").map((v) => (
-          <option key={v}>{v}</option>
+          <option key={v} value={v}>
+            {word(v, en)}
+          </option>
         ))}
       </select>
     </label>
   );
 }
-const reason = input("reason", "السبب أو مرجع القرار"),
-  reference = input("reference", "المرجع الموثّق"),
-  sum = input("amount", "المبلغ بالجنيه"),
-  id = input("id", "رقم السجل"),
-  teacher = input("teacher", "رقم المحاضر"),
-  month = input("period", "شهر الخدمة", "", "month");
-const terms = (
-  <>
-    {input("rate", "عمولة المنصة %", 15)}
-    {select("policy", "تمويل التشغيل", "shared platform")}
-    {select("referral", "تمويل عمولة السفير", "shared platform teacher")}
-    {input("budget", "سقف التكاليف المباشرة شهريًا بالجنيه", 0)}
-    {input("notice", "نص الاتفاق ومرجع الإخطار")}
-  </>
-);
-const confirm = "تأكيد تسجيل العملية في السجل؟";
-type Row = Record<string, unknown>;
-function controls(tab: string, me?: Row | null) {
+function fields(en: boolean) {
+  const t = translate(en ? "en" : "ar");
+  return {
+    reason: input(
+      "reason",
+      t("السبب أو مرجع القرار", "Reason or decision reference"),
+    ),
+    reference: input("reference", t("المرجع الموثّق", "Documented reference")),
+    sum: (
+      <label>
+        {t("المبلغ بالجنيه", "Amount in EGP")}
+        <input name="amount" inputMode="decimal" required />
+      </label>
+    ),
+    month: input("period", t("شهر الخدمة", "Service month"), "", "month"),
+    confirm: t(
+      "راجع التفاصيل قبل تسجيل العملية.",
+      "Check the details before recording this action.",
+    ),
+    terms: (r?: Row) => (
+      <>
+        {input(
+          "rate",
+          t("عمولة المنصة %", "Platform commission %"),
+          r ? Number(r.rate) / 100 : 15,
+        )}
+        {select(
+          "policy",
+          t("تمويل التشغيل", "Operating costs"),
+          "shared platform",
+          r?.shared === false ? "platform" : "shared",
+          en,
+        )}
+        {select(
+          "referral",
+          t("تمويل عمولة السفير", "Ambassador funding"),
+          "shared platform teacher",
+          String(r?.referral ?? "shared"),
+          en,
+        )}
+        {input(
+          "budget",
+          t(
+            "سقف التكاليف المباشرة شهريًا بالجنيه",
+            "Monthly direct cost cap in EGP",
+          ),
+          Number(r?.budget ?? 0) / 100,
+        )}
+        {input(
+          "notice",
+          t("نص الاتفاق ومرجع الإخطار", "Agreement and notice reference"),
+        )}
+      </>
+    ),
+  };
+}
+function rowActions(tab: string, r: Row, en: boolean) {
+  const t = translate(en ? "en" : "ar"),
+    { terms, reason, sum, confirm } = fields(en);
+  const name = String(r.name || r.title || r.description || r.code || "");
+  const props = {
+    en,
+    admin: true,
+    context: name + " · #" + (r.id ?? r.course ?? r.teacher ?? r.code),
+    hidden: { id: r.id },
+    confirm,
+  };
   switch (tab) {
     case "people":
       return (
-        <>
+        <div className="record-actions">
+          {!r.accepted && r.status === "invited" && (
+            <Action
+              {...props}
+              title={t("تجديد الدعوة", "Resend invitation")}
+              action="resend"
+              confirm={t(
+                "سيُلغى الرابط السابق وتُرسل دعوة جديدة لمدة ٧٢ ساعة.",
+                "Replace the old invitation with a new 72-hour link?",
+              )}
+            />
+          )}
+          {(!!r.accepted || r.status !== "deactivated") && (
+            <Action
+              {...props}
+              title={t("تغيير الحالة", "Change status")}
+              action="status"
+              context={props.context + " · " + word(String(r.status), en)}
+              confirm={t(
+                "الإيقاف يوقف بيع جميع الكورسات. إعادة التفعيل تتطلب إعادة العرض يدويًا.",
+                "Suspension stops sales. Courses must be relisted manually.",
+              )}
+            >
+              {select(
+                "status",
+                t("الحالة الجديدة", "New status"),
+                (r.accepted ? "suspended active deactivated" : "deactivated")
+                  .split(" ")
+                  .filter((v) => v !== r.status)
+                  .join(" "),
+                "",
+                en,
+              )}
+              {reason}
+            </Action>
+          )}
           <Action
-            admin
-            title="إنشاء دعوة وإرسالها بالبريد لمدة ٧٢ ساعة"
-            action="invite"
-            confirm="إرسال دعوة التدريس إلى البريد المسجل؟"
-          >
-            {input("name", "الاسم")}
-            {input("email", "البريد", "", "email")}
-            {terms}
-          </Action>
-          <Action
-            admin
-            title="تجديد الدعوة أو إعادة دعوة حساب أُلغي قبل القبول"
-            action="resend"
-            confirm="سيُلغى الرابط السابق وتُرسل دعوة جديدة بالبريد لمدة ٧٢ ساعة. متابعة؟"
-          >
-            {id}
-          </Action>
-          <Action
-            admin
-            title="تغيير الحالة أو إلغاء الدعوة"
-            action="status"
-            confirm="الإيقاف يوقف بيع جميع كورسات المحاضر. إعادة التفعيل تتطلب إعادة العرض يدويًا."
-          >
-            {id}
-            {select("status", "الحالة", "suspended active deactivated")}
-            {reason}
-          </Action>
-          <Action
-            admin
-            title="تعديل الملف والصلاحيات"
+            {...props}
             action="edit"
-            confirm={confirm}
+            title={t("الاسم والصلاحيات", "Name and permissions")}
           >
-            {id}
-            {input("name", "الاسم")}
-            {select("permission", "الصلاحية", "edit read")}
+            {input("name", t("الاسم", "Name"), name)}
+            {select(
+              "permission",
+              t("الصلاحية", "Permission"),
+              "edit read",
+              r.can_edit ? "edit" : "read",
+              en,
+            )}
           </Action>
-          <Action
-            admin
-            title="تحديث الاتفاق"
-            action="terms"
-            confirm="يبدأ الاتفاق فور الحفظ وتبقى الطلبات السابقة بشروطها الأصلية. متابعة؟"
-          >
-            {id}
-            {terms}
-          </Action>
-        </>
+          {!!r.accepted && (
+            <Action
+              {...props}
+              action="terms"
+              title={t("تحديث الاتفاق", "Update agreement")}
+              context={
+                props.context +
+                " · " +
+                t("الحالي", "Current") +
+                " " +
+                Number(r.rate) / 100 +
+                "% · " +
+                amount(Number(r.budget), en ? "en" : "ar") +
+                " · " +
+                word(r.shared ? "shared" : "platform", en) +
+                " · " +
+                word(String(r.referral), en)
+              }
+              confirm={t(
+                "يبدأ الاتفاق فور الحفظ وتبقى الطلبات السابقة بشروطها الأصلية.",
+                "Effective immediately. Existing orders keep their terms.",
+              )}
+            >
+              {terms(r)}
+            </Action>
+          )}
+        </div>
+      );
+    case "expenses": {
+      if (r.void || r.reversed_at) return null;
+      const context =
+        props.context +
+        " · " +
+        r.period +
+        " · " +
+        amount(Number(r.amount), en ? "en" : "ar");
+      return (
+        <div className="record-actions">
+          {r.approver ? (
+            <Action
+              {...props}
+              context={context}
+              title={t("عكس مصروف معتمد قبل الإقفال", "Reverse before close")}
+              action="reverseCost"
+            >
+              {reason}
+            </Action>
+          ) : (
+            <>
+              <Action
+                {...props}
+                context={context}
+                title={t("اعتماد المصروف", "Approve expense")}
+                action="approveCost"
+              />
+              <Action
+                {...props}
+                context={context}
+                title={t("إلغاء المسودة", "Void draft")}
+                action="voidCost"
+              />
+            </>
+          )}
+        </div>
+      );
+    }
+    case "wallet":
+      return Number(r.balance) > 0 && r.destination ? (
+        <Action
+          {...props}
+          action="reserve"
+          title={t("حجز دفعة", "Reserve payout")}
+          hidden={{ teacher: r.teacher, period: r.period }}
+          context={props.context + " · " + r.period + " · ••••" + r.destination}
+          balance={Number(r.balance)}
+        >
+          {sum}
+        </Action>
+      ) : null;
+    case "payouts":
+      return ["reserved", "paid"].includes(String(r.status)) ? (
+        <Action
+          {...props}
+          action="transfer"
+          title={t("تسجيل نتيجة التحويل", "Record payout result")}
+          context={
+            props.context +
+            " · " +
+            r.period +
+            " · " +
+            r.destination +
+            " · " +
+            amount(Number(r.amount), en ? "en" : "ar")
+          }
+          confirm={t(
+            "تحقّق من الإثبات. هذا الإجراء يسجل النتيجة فقط.",
+            "Check proof. This records the result only.",
+          )}
+        >
+          {select(
+            "status",
+            t("النتيجة", "Result"),
+            r.status === "paid" ? "reversed" : "paid failed cancelled",
+            "",
+            en,
+          )}
+          {input(
+            "reference",
+            t("مرجع التحويل عند الدفع", "Payment reference if paid"),
+            "",
+            "text",
+            false,
+          )}
+          {reason}
+        </Action>
+      ) : null;
+    case "promos":
+      return (
+        <Action
+          {...props}
+          action="promoStatus"
+          hidden={{ code: r.code, enabled: r.enabled ? "no" : "yes" }}
+          title={
+            r.enabled
+              ? t("إيقاف الكود", "Disable code")
+              : t("تفعيل الكود", "Enable code")
+          }
+        />
       );
     case "legacy":
       return (
         <Action
-          admin
-          title="ربط كورس قديم"
+          {...props}
           action="map"
-          confirm="تحققت من الملكية والمحتوى والسعر؟ ستنتهي صلاحية المحاضر الإداري القديم على الكورس، ولن تنشأ مستحقات بأثر رجعي."
+          title={t("ربط كورس قديم", "Assign course")}
+          confirm={t(
+            "تحقق من الملكية والسعر. تنتهي صلاحية المحاضر الإداري القديم دون أثر مالي رجعي.",
+            "Verify ownership and pricing. Legacy access ends without retroactive earnings.",
+          )}
         >
-          {id}
-          {teacher}
+          {input("teacher", t("رقم المحاضر", "Instructor ID"), "", "number")}
           {reason}
+        </Action>
+      );
+  }
+  return null;
+}
+function controls(tab: string, me: Row | null | undefined, en: boolean) {
+  const { month, reference, sum, confirm, terms } = fields(en),
+    t = translate(en ? "en" : "ar");
+  switch (tab) {
+    case "people":
+      return (
+        <Action
+          admin
+          en={en}
+          action="invite"
+          title={t("دعوة محاضر لمدة ٧٢ ساعة", "Invite instructor for 72 hours")}
+          confirm={t(
+            "إرسال دعوة التدريس إلى البريد المسجل؟",
+            "Send this invitation?",
+          )}
+        >
+          {input("name", t("الاسم", "Name"))}
+          {input("email", t("البريد", "Email"), "", "email")}
+          {terms()}
         </Action>
       );
     case "fees":
       return (
         <Action
           admin
+          en={en}
           action="fee"
-          title="توثيق رسوم فعلية أو رد رسوم"
+          title={t("توثيق رسوم فعلية أو رد رسوم", "Record a fee or reversal")}
           confirm={confirm}
         >
-          {input("id", "رقم الطلب")}
-          {select("direction", "الاتجاه", "charge reverse")}
+          {input("id", t("رقم الطلب", "Receipt ID"))}
+          {select(
+            "direction",
+            t("الاتجاه", "Direction"),
+            "charge reverse",
+            "",
+            en,
+          )}
           {sum}
           {reference}
         </Action>
       );
     case "expenses":
       return (
-        <>
-          <Action admin action="expense" title="مصروف جديد" confirm={confirm}>
-            {month}
-            {select(
-              "category",
-              "الفئة",
-              "hosting video support tools marketing maintenance admin domain",
-            )}
-            {input("description", "التفاصيل ومرجع الموافقة")}
-            {sum}
-            {reference}
-            {input("paid", "تاريخ السداد", "", "date")}
-            {select("scope", "نطاق التوزيع", "platform global teacher course")}
-            {input(
-              "target",
+        <Action
+          admin
+          en={en}
+          action="expense"
+          title={t("مصروف جديد", "New expense")}
+          confirm={confirm}
+        >
+          {month}
+          {select(
+            "category",
+            t("الفئة", "Category"),
+            "hosting video support tools marketing maintenance admin domain",
+            "",
+            en,
+          )}
+          {input(
+            "description",
+            t("التفاصيل ومرجع الموافقة", "Description and approval"),
+          )}
+          {sum}
+          {reference}
+          {input("paid", t("تاريخ السداد", "Payment date"), "", "date")}
+          {select(
+            "scope",
+            t("نطاق التوزيع", "Allocation scope"),
+            "platform global teacher course",
+            "",
+            en,
+          )}
+          {input(
+            "target",
+            t(
               "رقم المحاضر أو الكورس للتكلفة المباشرة",
-              "",
-              "text",
-              false,
-            )}
-          </Action>
-          <Action
-            admin
-            action="approveCost"
-            title="اعتماد المصروف"
-            confirm={confirm}
-          >
-            {id}
-          </Action>
-          <Action
-            admin
-            action="voidCost"
-            title="إلغاء المسودة"
-            confirm={confirm}
-          >
-            {id}
-          </Action>
-          <Action
-            admin
-            action="reverseCost"
-            title="عكس مصروف معتمد قبل الإقفال"
-            confirm={confirm}
-          >
-            {id}
-            <label>
-              سبب التصحيح
-              <input name="reason" required maxLength={500} />
-            </label>
-          </Action>
-        </>
+              "Instructor or course ID for direct costs",
+            ),
+            "",
+            "number",
+            false,
+          )}
+        </Action>
       );
     case "closing":
       return (
-        <Action admin action="preview" title="معاينة تسوية كل المحاضرين" open>
+        <Action
+          admin
+          en={en}
+          action="preview"
+          title={t("معاينة تسوية كل المحاضرين", "Preview all settlements")}
+          open
+        >
           {month}
         </Action>
       );
     case "payouts":
       return (
-        <>
-          <Action admin title="حجز دفعة" action="reserve" confirm={confirm}>
-            {teacher}
-            {month}
-            {sum}
-          </Action>
-          <Action
-            admin
-            title="تسجيل نتيجة التحويل"
-            action="transfer"
-            confirm="تحققت من الإثبات؟ هذا الإجراء يسجل التحويل فقط."
-          >
-            {id}
-            {select("status", "النتيجة", "paid failed cancelled reversed")}
-            {input("reference", "مرجع التحويل عند الدفع", "", "text", false)}
-            {reason}
-          </Action>
-        </>
-      );
-    case "courses":
-      return (
-        <Action
-          admin
-          action="visibility"
-          title="إيقاف أو إعادة العرض"
-          confirm={confirm}
-        >
-          {input("id", "رقم الكورس")}
-          {select("selling", "متاح للبيع", "no yes")}
-          {reason}
-        </Action>
-      );
-    case "promos":
-      return (
-        <Action admin action="promoStatus" title="حالة الكود" confirm={confirm}>
-          {input("code", "الكود")}
-          {select("enabled", "تفعيل", "no yes")}
-        </Action>
+        <Link href={"/control/teaching?tab=wallet&lang=" + (en ? "en" : "ar")}>
+          {t("احجز دفعة من رصيد المحاضر", "Reserve from instructor wallet")}
+        </Link>
       );
     case "terms":
       return me ? (
         <>
           <p>
-            {String(me.name)} · {String(me.accepted)} · ••••
-            {String(me.destination || "—")}
+            {String(me.name)} · ••••{String(me.destination || "—")}
           </p>
-          <Action action="profile" title="بيانات المحاضر" confirm={confirm}>
-            {input("name", "الاسم", me.name)}
-            {input("bio", "نبذة", me.bio, "text", false)}
+          <Action
+            en={en}
+            action="profile"
+            title={t("بيانات المحاضر", "Instructor details")}
+            confirm={confirm}
+          >
+            {input("name", t("الاسم", "Name"), me.name)}
+            {input("bio", t("نبذة", "Bio"), me.bio, "text", false)}
             {input(
               "destination",
-              "آخر ٤ أرقام فقط من وجهة التحويل",
+              t(
+                "آخر ٤ أرقام من وجهة التحويل",
+                "Last four digits of destination",
+              ),
               me.destination,
             )}
           </Action>
-          <Link href="/account">أمان الحساب</Link>
+          <Link href="/account">{t("أمان الحساب", "Account security")}</Link>
         </>
       ) : null;
   }
+  return null;
 }
-function editor(r: Row = {}, lessons: Lesson[] = []) {
-  const hidden = { course: r.course || "", version: r.version || 0 };
+function editor(
+  r: Row = {},
+  lessons: Lesson[] = [],
+  en = false,
+  draftOwner?: number,
+) {
+  const hidden = { course: r.course || "", version: r.version || 0 },
+    t = translate(en ? "en" : "ar");
+  const published = Number(r.version) > 0;
   return (
     <>
       <Action
-        title={r.course ? "تقديم تعديل محتوى" : "تقديم كورس جديد"}
+        draftOwner={draftOwner}
+        en={en}
+        title={
+          r.course
+            ? t("تقديم تعديل محتوى", "Submit content changes")
+            : t("تقديم كورس جديد", "Submit new course")
+        }
         action="submit"
         hidden={{ ...hidden, kind: "content" }}
       >
-        {input("title", "عنوان الكورس", r.title)}
-        {input("tag", "الجامعة أو المادة", r.tag, "text", false)}
+        <p>
+          {t(
+            "الحفظ على المنصة يتطلب وصفًا ودرسًا بمحتوى وسببًا. يمكنك حفظ العمل الناقص مؤقتًا في هذا التبويب.",
+            "Server drafts require a description, lesson content and reason. Save partial work in this tab.",
+          )}
+        </p>
+        {input("title", t("عنوان الكورس", "Course title"), r.title)}
+        {input(
+          "tag",
+          t("الجامعة أو المادة", "University or subject"),
+          r.tag,
+          "text",
+          false,
+        )}
         <label>
-          الوصف
+          {t("الوصف", "Description")}
           <textarea
             name="description"
             required
             defaultValue={String(r.description || "")}
           />
         </label>
-        {input("thumbnail", "صورة الغلاف HTTPS", r.thumbnail, "url", false)}
-        {input("requirements", "المتطلبات", r.requirements, "text", false)}
-        {input("price", "السعر بالجنيه", Number(r.price ?? 0) / 100)}
-        <Lessons initial={lessons} />
-        {reason}
+        {input(
+          "thumbnail",
+          t("صورة الغلاف HTTPS", "Cover URL (HTTPS)"),
+          r.thumbnail,
+          "url",
+          false,
+        )}
+        {input(
+          "requirements",
+          t("المتطلبات", "Requirements"),
+          r.requirements,
+          "text",
+          false,
+        )}
+        <label>
+          {t("السعر بالجنيه", "Price in EGP")}
+          <input
+            name="price"
+            required
+            inputMode="decimal"
+            readOnly={published}
+            defaultValue={Number(r.price ?? 0) / 100}
+          />
+        </label>
+        {published && (
+          <p>
+            {t(
+              "لتعديل السعر، افتح طلب تغيير السعر من إجراءات الكورس.",
+              "Use the separate price change request below.",
+            )}{" "}
+            <PriceShortcut en={en} />
+          </p>
+        )}
+        <Lessons initial={lessons} en={en} />
+        {fields(en).reason}
       </Action>
-      {!!r.course && commercial(r, false)}
+      {published && commercial(r, false, en)}
     </>
   );
 }
-function commercial(r: Row, admin: boolean) {
-  const hidden = { course: r.course, version: r.version };
+function commercial(r: Row, admin: boolean, en: boolean, kind = "") {
+  const hidden = { course: r.course, version: r.current_version ?? r.version },
+    t = translate(en ? "en" : "ar");
   return (
     <>
-      <Action
-        action="submit"
-        admin={admin}
-        title="طلب تغيير السعر"
-        hidden={{ ...hidden, kind: "price" }}
-      >
-        {input("price", "السعر المقترح بالجنيه")}
-        {reason}
-      </Action>
-      <Action
-        action="submit"
-        admin={admin}
-        title="طلب كود خصم"
-        hidden={{ ...hidden, kind: "promo" }}
-      >
-        {input("code", "الكود يبدأ بـ EM")}
-        {select("mode", "نوع الخصم", "percentage fixed")}
-        {input("discount", "النسبة أو القيمة بالجنيه")}
-        {input("minimum", "أقل قيمة للطلب بالجنيه", 0)}
-        {input("personal", "حد الاستخدام للطالب", 1)}
-        {input("cap", "الحد الأقصى للاستخدام")}
-        {input("ends", "ينتهي في بداية يوم", "", "date")}
-        {select("funding", "تمويل الخصم", "shared platform teacher")}
-        {reason}
-      </Action>
+      {kind !== "promo" && (
+        <Action
+          en={en}
+          action="submit"
+          admin={admin}
+          open={kind === "price"}
+          title={
+            kind
+              ? t("تعديل طلب السعر", "Revise price request")
+              : t("طلب تغيير السعر", "Request price change")
+          }
+          hidden={{ ...hidden, kind: "price" }}
+        >
+          {input(
+            "price",
+            t("السعر المقترح بالجنيه", "Proposed price in EGP"),
+            kind ? Number(r.price) / 100 : "",
+          )}
+          {fields(en).reason}
+        </Action>
+      )}
+      {kind !== "price" && (
+        <Action
+          en={en}
+          action="submit"
+          admin={admin}
+          open={kind === "promo"}
+          title={
+            kind
+              ? t("تعديل طلب الخصم", "Revise promo request")
+              : t("طلب كود خصم", "Request promo code")
+          }
+          hidden={{ ...hidden, kind: "promo" }}
+        >
+          <PromoFields en={en} initial={kind ? r : {}} />
+          {input(
+            "minimum",
+            t("أقل قيمة للطلب بالجنيه", "Minimum order in EGP"),
+            Number(r.minimum ?? 0) / 100,
+          )}
+          {input(
+            "personal",
+            t("حد الاستخدام للطالب", "Limit per student"),
+            r.personal ?? 1,
+          )}
+          {input("cap", t("الحد الأقصى للاستخدام", "Overall use limit"), r.cap)}
+          {input(
+            "ends",
+            t("ينتهي في بداية يوم", "Expires at start of day"),
+            r.ends,
+            "date",
+          )}
+          {select(
+            "funding",
+            t("تمويل الخصم", "Discount funding"),
+            "shared platform teacher",
+            String(r.funding || ""),
+            en,
+          )}
+          {fields(en).reason}
+        </Action>
+      )}
     </>
   );
 }
-
 export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
   const admin = !!actor.admin,
     l = language(q),
     t = translate(l),
     groups = admin ? adminGroups : instructorGroups,
     tabs = groups.flatMap((g) => g.tabs);
-  if (!admin && q.tab==="public") return <ProfilePanel actor={actor} en={l==="en"} page={q.page}/>;
+  if (!admin && q.tab === "public")
+    return <ProfilePanel actor={actor} en={l === "en"} page={q.page} />;
   const currentTabDef = tabs.find((x) => x[0] === q.tab) ?? tabs[0];
   const tab = currentTabDef[0];
   const activeGroup =
     groups.find((g) => g.tabs.some((x) => x[0] === tab)) ?? groups[0];
-  const filters = Object.fromEntries(
-    ["teacher", "course", "period", "page", "search", "status", "lang", "publication"].map(
-      (k) => [k, typeof q[k] === "string" ? q[k] : ""],
-    ),
-  );
+  const supported = allowed(tab, admin);
+  const filters = reportOptions(tab, admin, q);
   const path = admin ? "/control/teaching" : "/instructor";
   const href = (key: string, params: Row = {}) =>
     path +
     "?" +
     new URLSearchParams({
-      ...filters,
       tab: key,
-      page: "1",
-      search: "",
-      publication: "",
-      status: "",
-      ...params,
+      ...reportOptions(key, admin, {
+        ...(key === tab
+          ? filters
+          : {
+              teacher: filters.teacher,
+              course: filters.course,
+              period: filters.period,
+              lang: l,
+            }),
+        ...params,
+      }),
     });
   const page = Number(filters.page) || 1;
   const title = (key: string) =>
     t(labels[key] || key, key.replaceAll("_", " "));
+  const en = l === "en";
   const display = (key: string, value: unknown): string => {
-    if (value == null) return "—";
+    if (value == null)
+      return key === "fees" ? t("بانتظار التوثيق", "Unverified") : "—";
+    if (
+      typeof value === "string" &&
+      [
+        "kind",
+        "status",
+        "funding",
+        "scope",
+        "category",
+        "referral",
+        "reconciliation",
+      ].includes(key)
+    )
+      return word(value, en);
     if (value instanceof Date)
       return value.toLocaleString(l === "ar" ? "ar-EG" : "en-GB", {
         timeZone: "Africa/Cairo",
       });
     if (typeof value === "boolean")
       return value ? t("نعم", "Yes") : t("لا", "No");
-    if (typeof value === "object") return JSON.stringify(value, null, 2);
+    if (typeof value === "object") return "—";
     if (moneyKeys.includes(key) && Number.isFinite(Number(value)))
       return amount(Number(value), l);
     if (["rate", "referral_rate", "rate_discount"].includes(key))
@@ -669,36 +1068,101 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
     )
       return (
         <section className="campus-admin campus-panel">
-          <h1>مساحة المحاضر</h1>
-          <p>افتح رابط الدعوة المرسل إلى بريدك الإلكتروني لتفعيل حساب المحاضر.</p>
-          <Link href="/signin?next=/instructor">تسجيل الدخول بحساب محاضر آخر</Link>
+          <h1>{t("مساحة المحاضر", "Instructor studio")}</h1>
+          <p>
+            {t(
+              "افتح رابط الدعوة المرسل إلى بريدك الإلكتروني لتفعيل حساب المحاضر.",
+              "Open the invitation in your email to activate your instructor account.",
+            )}
+          </p>
+          <Link href="/signin?next=/instructor">
+            {t(
+              "تسجيل الدخول بحساب محاضر آخر",
+              "Sign in with another instructor account",
+            )}
+          </Link>
         </section>
       );
     return (
       <section role="alert" className="campus-error">
-        {e instanceof ProgramError ? e.message : "تعذر تحميل البيانات"} ·{" "}
-        <Link href={path}>إعادة المحاولة</Link>
+        {e instanceof ProgramError
+          ? e.message
+          : t("تعذر تحميل البيانات", "Unable to load data")}{" "}
+        · <Link href={href(tab)}>{t("إعادة المحاولة", "Retry")}</Link>
       </section>
     );
   }
   const rows: Row[] = data.rows;
-  const columns = Object.keys(rows[0] || {});
+  const personReturn = new URLSearchParams({ ...filters, lang: l }).toString();
   const edit = rows[0];
   const render = (key: string, r: Row) => {
-    if(key==="publication"){
-      const v=r[key] as {status:string;live:boolean;featured:boolean;priority:number;completion:number;updated?:Date};
-      return <Link href={`/control/teaching/${r.id}?tab=public&lang=${l}`}>
-        {statuses[v.status]?.[l==="en"?1:0]} · {v.completion}%<br/>
-        {v.live?t("منشور","Live"):t("خاص","Private")} {v.featured?"★":""} · #{v.priority}
-        {v.updated&&<><br/>{new Date(v.updated).toLocaleDateString(l==="ar"?"ar-EG":"en-GB")}</>}
-      </Link>;
+    if (key === "publication") {
+      const v = r[key] as {
+        status: string;
+        live: boolean;
+        featured: boolean;
+        priority: number;
+        completion: number;
+        updated?: Date;
+      };
+      return (
+        <Link
+          prefetch={false}
+          href={`/control/teaching/${r.id}?${personReturn}&tab=public`}
+        >
+          {statuses[v.status]?.[l === "en" ? 1 : 0]} · {v.completion}%<br />
+          {v.live ? t("منشور", "Live") : t("خاص", "Private")}{" "}
+          {v.featured ? "★" : ""} · #{v.priority}
+          {v.updated && (
+            <>
+              <br />
+              {new Date(v.updated).toLocaleDateString(
+                l === "ar" ? "ar-EG" : "en-GB",
+              )}
+            </>
+          )}
+        </Link>
+      );
     }
+    if (tab === "students" && key === "progress")
+      return (
+        <>
+          <progress
+            max={100}
+            value={Number(r.progress)}
+            aria-label={t("التقدم", "Progress")}
+          />{" "}
+          {String(r.progress)}%
+        </>
+      );
+    if (key === "enabled" && tab === "promos") {
+      const eligible =
+        r.enabled &&
+        (!r.ends || new Date(String(r.ends)) > new Date()) &&
+        (!r.starts || new Date(String(r.starts)) <= new Date());
+      return eligible
+        ? t("مفعّل ضمن الفترة", "Enabled in date range")
+        : t("متوقف أو خارج الفترة", "Disabled or outside dates");
+    }
+    if (key === "paid" && tab === "expenses") return String(r.paid ?? "—");
     const value = display(key, r[key]);
     if (r[key] != null && (key === "course" || (key === "teacher" && admin)))
-      return <Link href={href("sales", { [key]: value })}>{value}</Link>;
+      return (
+        <Link
+          href={href(key === "course" ? "courses" : "sales", {
+            [key]: value,
+            search: "",
+            page: "1",
+          })}
+        >
+          {value}
+        </Link>
+      );
     if (key === "status" && typeof r[key] === "string") {
       return (
-        <span className={`teaching-badge ${statusTone(value)}`}>{value}</span>
+        <span className={`teaching-badge ${statusTone(String(r[key]))}`}>
+          {value}
+        </span>
       );
     }
     if (
@@ -708,46 +1172,115 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
       return (
         <details>
           <summary>{title(key)}</summary>
-          <pre dir="auto">{value}</pre>
+          {typeof r[key] === "object" && !(r[key] instanceof Date) ? (
+            <DetailValues value={r[key]} en={en} />
+          ) : (
+            <p dir="auto">{value}</p>
+          )}
         </details>
       );
     return value;
   };
-  const actions = (r: Row) => {
+  const { confirm } = fields(en);
+  const actions = (r: Row, expanded = false) => {
+    if (tab === "people" && expanded) return rowActions(tab, r, en);
     if (tab === "people")
       return (
-        <Link href={`/control/teaching/${r.id}?lang=${l}`} prefetch={false}>
+        <Link
+          href={`/control/teaching/${r.id}?${personReturn}`}
+          prefetch={false}
+        >
           {t("ملف المحاضر", "Instructor profile")}
         </Link>
       );
     if (tab === "courses")
       return (
-        <Link href={href("courses", { course: String(r.course) })}>
-          {admin ? "تفاصيل" : "إدارة"}
-        </Link>
+        <>
+          <Link href={href("courses", { course: String(r.course), page: "1" })}>
+            {admin ? t("تفاصيل", "Details") : t("إدارة", "Manage")}
+          </Link>
+          {admin && Number(r.version) > 0 && (
+            <Action
+              admin
+              en={en}
+              action="visibility"
+              title={
+                r.selling
+                  ? t("إيقاف البيع", "Pause sales")
+                  : t("إعادة العرض", "Resume sales")
+              }
+              context={String(r.title)}
+              hidden={{ id: r.course, selling: r.selling ? "no" : "yes" }}
+              confirm={confirm}
+            >
+              {fields(en).reason}
+            </Action>
+          )}
+        </>
       );
     if (tab === "requests") {
+      const comparison = (
+        <Comparison row={r} en={en} display={display} title={title} />
+      );
       if (admin && r.status === "pending")
         return (
-          <Action
-            admin
-            action="review"
-            title="مراجعة"
-            hidden={{ id: r.id }}
-            confirm="الموافقة تنفذ التغيير فورًا، بما في ذلك نشر المحتوى أو السعر أو تمويل الخصم. متابعة؟"
-          >
-            {select("status", "القرار", "changes rejected approved")}
-            {input("feedback", "الملاحظات")}
-          </Action>
+          <>
+            {comparison}
+            <Action
+              en={en}
+              open
+              context={String(r.title) + " · #" + r.id}
+              admin
+              action="review"
+              title={t("مراجعة", "Review")}
+              hidden={{ id: r.id }}
+              confirm={t(
+                "الموافقة تنفذ التغيير فورًا، بما في ذلك نشر المحتوى أو السعر أو تمويل الخصم. متابعة؟",
+                "Approval takes effect immediately, including publication, pricing or discount funding. Continue?",
+              )}
+            >
+              {select(
+                "status",
+                t("القرار", "Decision"),
+                "changes rejected approved",
+                "",
+                en,
+              )}
+              {input("feedback", t("الملاحظات", "Feedback"))}
+            </Action>
+          </>
         );
       if (!admin) {
         const proposal = r.proposal as Row;
         return (
           <>
+            {comparison}
+            {r.kind !== "content" &&
+              ["changes", "rejected"].includes(String(r.status)) && (
+                <>
+                  <p>
+                    {t(
+                      "تعديل الطلب ينشئ طلبًا جديدًا ويحتفظ بالسابق في السجل.",
+                      "Resubmission creates a new request and preserves this record.",
+                    )}
+                  </p>
+                  {commercial(
+                    {
+                      ...proposal,
+                      course: r.course,
+                      version: r.current_version,
+                    },
+                    false,
+                    en,
+                    String(r.kind),
+                  )}
+                </>
+              )}
             {["draft", "pending"].includes(String(r.status)) && (
               <Action
                 action="cancel"
-                title="سحب"
+                en={en}
+                title={t("سحب", "Withdraw request")}
                 hidden={{ id: r.id }}
                 confirm={confirm}
               />
@@ -755,40 +1288,111 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
             {r.kind === "content" &&
               ["draft", "changes", "rejected"].includes(String(r.status)) &&
               editor(
-                { ...proposal, course: r.course, version: r.version },
+                {
+                  ...proposal,
+                  course: r.course,
+                  version: r.current_version,
+                  price:
+                    Number(r.current_version) > 0
+                      ? r.current_price
+                      : proposal.price,
+                },
                 proposal.lessons as Lesson[],
+                en,
+                Number(data.me?.id),
               )}
           </>
         );
       }
+      return comparison;
     }
+    if (tab === "sales")
+      return (
+        <Link href={href("lines", { receipt: String(r.receipt), period: "" })}>
+          {t("كشف الإيصال", "Receipt statement")} #{String(r.receipt)}
+        </Link>
+      );
+    if (admin && tab === "reconcile" && r.reconciliation === "missing_fee")
+      return (
+        <Action
+          en={en}
+          admin
+          action="fee"
+          hidden={{ id: r.receipt, direction: "charge" }}
+          title={t("توثيق رسوم الإيصال", "Record receipt fee")}
+          context={"#" + r.receipt + " · " + r.period}
+          confirm={confirm}
+        >
+          {fields(en).sum}
+          {fields(en).reference}
+        </Action>
+      );
+    if (admin) return rowActions(tab, r, en);
     return null;
   };
-  const extra = ["people", "courses", "requests"].includes(tab);
   const tabActionPanel = admin
-    ? controls(tab)
+    ? controls(tab, undefined, en)
     : tab === "terms"
-      ? controls(tab, data.me)
+      ? controls(tab, data.me, en)
       : tab === "courses"
         ? filters.course && edit
-          ? editor(edit, data.lessons)
-          : editor()
+          ? editor(edit, data.lessons, en, Number(data.me?.id))
+          : editor({}, [], en, Number(data.me?.id))
         : null;
   const courseCommercialPanel =
-    admin && tab === "courses" && filters.course && edit
-      ? commercial(edit, true)
+    admin &&
+    tab === "courses" &&
+    filters.course &&
+    edit &&
+    Number(edit.version) > 0
+      ? commercial(edit, true, en)
       : null;
+  const pubLabels: Record<string, string> = {
+    live: t("منشور", "Live"),
+    private: t("خاص", "Private"),
+    featured: t("مميز", "Featured"),
+  };
   const activeFilterChips = [
+    filters.receipt ? title("receipt") + " #" + filters.receipt : "",
+    filters.kind ? word(filters.kind, en) : "",
+    filters.publication
+      ? t("الملف العام", "Public profile") +
+        " · " +
+        (pubLabels[filters.publication] ??
+          statuses[filters.publication]?.[en ? 1 : 0] ??
+          filters.publication)
+      : "",
+    filters.sort ? t("ترتيب", "Sort") + " · " + title(filters.sort) : "",
     filters.teacher ? `${t("المحاضر", "Instructor")} #${filters.teacher}` : "",
     filters.course ? `${t("الكورس", "Course")} #${filters.course}` : "",
     filters.period ? `${t("الشهر", "Month")}: ${filters.period}` : "",
     filters.search ? `${t("بحث", "Search")}: ${filters.search}` : "",
-    filters.status ? `${t("الحالة", "Status")}: ${filters.status}` : "",
+    filters.status
+      ? `${t("الحالة", "Status")}: ${word(filters.status, en)}`
+      : "",
   ].filter(Boolean);
-  const desc = tabDescriptions[tab] ?? [
-    "إدارة عمليات المحاضرين والتسويات المالية.",
-    "Manage instructor operations and financial settlements.",
-  ];
+  const desc = (!admin
+    ? (
+        {
+          overview: [
+            "مبيعاتك ومستحقاتك وآخر طلباتك.",
+            "Your sales, earnings and requests.",
+          ],
+          courses: [
+            "أنشئ كورسًا أو اختر إدارة لتقديم تعديل أو طلب تسعير.",
+            "Create a course or choose Manage to request changes.",
+          ],
+          promos: [
+            "تابع أكوادك وحدودها. طلب الكود يبدأ من إدارة الكورس.",
+            "Track your codes. Request one from Manage course.",
+          ],
+        } as Record<string, [string, string]>
+      )[tab]
+    : null) ??
+    tabDescriptions[tab] ?? [
+      "إدارة عمليات المحاضرين والتسويات المالية.",
+      "Manage instructor operations and financial settlements.",
+    ];
 
   return (
     <section
@@ -796,12 +1400,15 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
       dir={l === "ar" ? "rtl" : "ltr"}
       lang={l}
     >
-      {/* Unified Brand Header */}
+      <OperationNotice en={en} />
       <header className="teaching-header">
         <div className="teaching-header-copy">
           <span className="teaching-eyebrow">
             {admin
-              ? t("الإدارة المالية والمحاضرون", "Instructor Operations & Finance")
+              ? t(
+                  "الإدارة المالية والمحاضرون",
+                  "Instructor Operations & Finance",
+                )
               : t("بوابة المحاضر", "Instructor Studio")}
           </span>
           <h1>
@@ -840,7 +1447,10 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
       {/* Organized 2-Level Grouped Navigation */}
       <nav
         className="teaching-nav-shell"
-        aria-label={t("أقسام المحاضرين والتسويات", "Instructor workspace sections")}
+        aria-label={t(
+          "أقسام المحاضرين والتسويات",
+          "Instructor workspace sections",
+        )}
       >
         <div className="teaching-group-bar">
           {groups.map((group) => {
@@ -906,6 +1516,49 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
         </div>
       </nav>
 
+      {supported.includes("period") && (
+        <p className="report-scope">
+          {filters.period
+            ? t("شهر القاهرة", "Cairo month") + " · " + filters.period
+            : t("كل الفترات", "All periods")}{" "}
+          ·{" "}
+          {tab === "cash"
+            ? t("بتاريخ حركة النقد", "Cash event date")
+            : ["lines", "wallet", "payouts"].includes(tab)
+              ? t("شهر الاستحقاق", "Settlement month")
+              : tab === "expenses"
+                ? t("شهر الخدمة", "Service month")
+                : t(
+                    "المبيعات بشهر التحصيل مع المرتجعات التراكمية",
+                    "Sales by capture month including cumulative refunds",
+                  )}
+          {["wallet", "payouts", "overview", "people"].includes(tab) &&
+            t(" · المحفظة لكل الكورسات", " · Wallet covers all courses")}
+          {["people", "courses", "overview", "promos"].includes(tab) &&
+            t(
+              " · حالة الإتاحة والطلبات حالية",
+              " · Availability and requests are current",
+            )}
+          {tab === "people" &&
+            t(" · الرصيد لكل الفترات", " · Balance across all periods")}
+        </p>
+      )}
+      {tab === "sales" && (
+        <p>
+          {t(
+            "اختر التفاصيل لمراجعة الرسوم والخصم والعمولة لكل إيصال.",
+            "Expand a receipt to check fees, discount funding and commissions.",
+          )}
+        </p>
+      )}
+      {tab === "promos" && (
+        <Link className="campus-alt" href={href("courses")}>
+          {t(
+            "طلب كود خصم من إدارة كورس منشور",
+            "Request a code from Manage course",
+          )}
+        </Link>
+      )}
       {/* Executive Summary + Collapsible Domain Clusters (Progressive Disclosure) */}
       {data.summary &&
         (() => {
@@ -1085,7 +1738,7 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
             );
           };
 
-          const hasAlerts = num("pending") > 0 || num("missing") > 0;
+          const hasAlerts = num("pending") > 0;
 
           return (
             <>
@@ -1102,6 +1755,11 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
                     </span>
                   </div>
                   <div className="teaching-exec-value">{fmt("net")}</div>
+                  {num("missing") > 0 && admin && (
+                    <Link href={href("reconcile", { status: "missing_fee" })}>
+                      {fmt("missing")} {t("رسوم غير موثقة", "unverified fees")}
+                    </Link>
+                  )}
                   <div className="teaching-exec-meta">
                     <span>
                       {fmt("orders")} {t("طلب", "orders")}
@@ -1118,7 +1776,7 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
                     <span>
                       {admin
                         ? t("ربح المنصة قبل الضريبة", "Platform profit")
-                        : t("أرباح المحاضر", "Instructor earnings")}
+                        : t("أرباح مقفلة", "Finalized earnings")}
                     </span>
                     <span className="teaching-exec-icon">
                       {clusterIcon("costs")}
@@ -1131,7 +1789,7 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
                     <span>
                       {admin
                         ? `${title("commission")}: ${fmt("commission")}`
-                        : `${title("estimate")}: ${fmt("estimate")}`}
+                        : `${t("تقديري غير مقفل", "Unsettled estimate")}: ${fmt("estimate")}`}
                     </span>
                   </div>
                 </article>
@@ -1152,7 +1810,8 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
                   </div>
                   <div className="teaching-exec-meta">
                     <span>
-                      {title("paid")}: {fmt("paid")}
+                      {t("كل الكورسات", "All courses")} · {title("paid")}:{" "}
+                      {fmt("paid")}
                     </span>
                     <span>·</span>
                     <span>
@@ -1162,6 +1821,7 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
                 </article>
 
                 <article className="teaching-exec-card is-slate">
+                  <strong>{t("حاليًا", "Currently")}</strong>
                   <div className="teaching-exec-top">
                     <span>
                       {Object.hasOwn(s, "active")
@@ -1185,16 +1845,10 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
                             {fmt("pending")} {t("قيد المراجعة", "pending")}
                           </span>
                         )}
-                        {num("missing") > 0 && (
-                          <span className="teaching-badge is-warn">
-                            {fmt("missing")}{" "}
-                            {t("رسوم غير موثقة", "unverified fees")}
-                          </span>
-                        )}
                       </>
                     ) : (
                       <span className="teaching-badge is-good">
-                        {t("لا توجد مراجعات معلقة", "All checks clear")}
+                        {t("لا توجد مراجعات معلقة", "No pending requests")}
                       </span>
                     )}
                   </div>
@@ -1268,15 +1922,17 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
 
                           {cluster.links.length > 0 && (
                             <div className="teaching-cluster-links">
-                              {cluster.links.map(([targetTab, arLbl, enLbl]) => (
-                                <Link
-                                  key={targetTab}
-                                  className="teaching-mini-link"
-                                  href={href(targetTab)}
-                                >
-                                  {t(arLbl, enLbl)} ←
-                                </Link>
-                              ))}
+                              {cluster.links.map(
+                                ([targetTab, arLbl, enLbl]) => (
+                                  <Link
+                                    key={targetTab}
+                                    className="teaching-mini-link"
+                                    href={href(targetTab)}
+                                  >
+                                    {t(arLbl, enLbl)} ←
+                                  </Link>
+                                ),
+                              )}
                             </div>
                           )}
                         </div>
@@ -1290,120 +1946,195 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
         })()}
 
       {/* Collapsible Filter Drawer (clean by default, auto-open when filtered) */}
-      <details
-        className="teaching-filter-card"
-        open={activeFilterChips.length > 0}
-      >
-        <summary>
-          <div className="teaching-filter-head">
-            <strong>
-              {t("البحث والتصفية", "Search & Filters")}
-              {activeFilterChips.length > 0
-                ? ` (${activeFilterChips.length})`
-                : ""}
-            </strong>
-            {activeFilterChips.length > 0 && (
-              <div className="teaching-active-chips">
-                {activeFilterChips.map((chip) => (
-                  <span key={chip} className="teaching-chip">
-                    {chip}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-          <span className="teaching-cluster-chevron">
-            <span className="filter-open-label">{t("فتح الفلاتر", "Open filters")}</span>
-            <span className="filter-close-label">{t("إغلاق الفلاتر", "Close filters")}</span>
-          </span>
-        </summary>
-
-        <div className="teaching-filter-body">
-          <form className="filters" action={path}>
-            <input type="hidden" name="tab" value={tab} />
-            <input type="hidden" name="lang" value={l} />
-            {tab==="people"&&<label>{t("الملف العام","Public profile")}
-              <select name="publication" defaultValue={filters.publication}>
-                <option value="">{t("الكل","All")}</option>
-                <option value="live">{t("منشور","Live")}</option>
-                <option value="private">{t("خاص","Private")}</option>
-                <option value="featured">{t("مميز","Featured")}</option>
-                {Object.entries(statuses).map(([v,label])=><option key={v} value={v}>{label[l==="ar"?0:1]}</option>)}
-              </select></label>}
-            {admin &&
-              input(
-                "teacher",
-                t("رقم المحاضر", "Instructor ID"),
-                filters.teacher,
-                "number",
-                false,
+      {activeFilterChips.length > 0 && (
+        <Link href={path + "?tab=" + tab + "&lang=" + l}>
+          {t("مسح التصفية", "Reset filters")}
+        </Link>
+      )}
+      {supported.length > 0 && (
+        <details
+          className="teaching-filter-card"
+          open={activeFilterChips.length > 0}
+        >
+          <summary>
+            <div className="teaching-filter-head">
+              <strong>
+                {t("البحث والتصفية", "Search & Filters")}
+                {activeFilterChips.length > 0
+                  ? ` (${activeFilterChips.length})`
+                  : ""}
+              </strong>
+              {activeFilterChips.length > 0 && (
+                <div className="teaching-active-chips">
+                  {activeFilterChips.map((chip) => (
+                    <span key={chip} className="teaching-chip">
+                      {chip}
+                    </span>
+                  ))}
+                </div>
               )}
-            {input(
-              "course",
-              t("رقم الكورس", "Course ID"),
-              filters.course,
-              "number",
-              false,
-            )}
-            {input(
-              "period",
-              t("الشهر · القاهرة", "Month · Cairo"),
-              filters.period,
-              "month",
-              false,
-            )}
-            {[
-              "people",
-              "courses",
-              "sales",
-              "attribution",
-              "promos",
-              "reconcile",
-              "audit",
-              "legacy",
-            ].includes(tab) &&
-              input("search", t("بحث", "Search"), filters.search, "search", false)}
-            {["people", "requests", "sales", "students"].includes(tab) &&
-              input("status", t("الحالة", "Status"), filters.status, "text", false)}
-            <div className="teaching-filter-actions">
-              <button className="campus-btn">{t("تطبيق", "Apply")}</button>
-              <Link
-                className="teaching-clear-link"
-                href={path + "?tab=" + tab + "&lang=" + l}
-              >
-                {t("مسح", "Clear")}
-              </Link>
             </div>
-          </form>
+            <span className="teaching-cluster-chevron">
+              <span className="filter-open-label">
+                {t("فتح الفلاتر", "Open filters")}
+              </span>
+              <span className="filter-close-label">
+                {t("إغلاق الفلاتر", "Close filters")}
+              </span>
+            </span>
+          </summary>
 
-          <details className="teaching-guide">
-            <summary>
-              {t(
-                "ملاحظات قواعد الاحتساب والتوقيت",
-                "Accounting & Cairo timezone notes",
+          <div className="teaching-filter-body">
+            <form className="filters" action={path}>
+              <input type="hidden" name="tab" value={tab} />
+              <input type="hidden" name="lang" value={l} />
+              {tab === "requests" && (
+                <label>
+                  {t("نوع الطلب", "Request type")}
+                  <select name="kind" defaultValue={filters.kind}>
+                    <option value="">{t("الكل", "All")}</option>
+                    {["content", "price", "promo"].map((k) => (
+                      <option key={k} value={k}>
+                        {word(k, en)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
-            </summary>
-            <p>
-              {t(
-                "حركة النقد حسب شهر العملية بتوقيت القاهرة. المبيعات حسب شهر التحصيل وتظهر المرتجعات التراكمية. الكشوف حسب شهر الإقفال، والمحفظة لكل كورسات المحاضر. التقدير قبل المصروفات والرسوم غير الموثقة.",
-                "Cash movements use the Cairo event month. Sales by capture month include cumulative refunds. Statements use closing month. Wallet covers all courses. Estimates exclude unallocated costs and missing fees.",
+              {tab === "people" && (
+                <label>
+                  {t("الملف العام", "Public profile")}
+                  <select name="publication" defaultValue={filters.publication}>
+                    <option value="">{t("الكل", "All")}</option>
+                    <option value="live">{t("منشور", "Live")}</option>
+                    <option value="private">{t("خاص", "Private")}</option>
+                    <option value="featured">{t("مميز", "Featured")}</option>
+                    {Object.entries(statuses).map(([v, label]) => (
+                      <option key={v} value={v}>
+                        {label[l === "ar" ? 0 : 1]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
-            </p>
-            {tab === "requests" && (
+              {supported.includes("receipt") &&
+                input(
+                  "receipt",
+                  t("رقم الإيصال", "Receipt ID"),
+                  filters.receipt,
+                  "number",
+                  false,
+                )}
+              {supported.includes("teacher") &&
+                input(
+                  "teacher",
+                  t("رقم المحاضر", "Instructor ID"),
+                  filters.teacher,
+                  "number",
+                  false,
+                )}
+              {supported.includes("course") &&
+                input(
+                  "course",
+                  t("رقم الكورس", "Course ID"),
+                  filters.course,
+                  "number",
+                  false,
+                )}
+              {supported.includes("period") &&
+                input(
+                  "period",
+                  t("الشهر · القاهرة", "Month · Cairo"),
+                  filters.period,
+                  "month",
+                  false,
+                )}
+              {supported.includes("sort") && (
+                <label>
+                  {t("ترتيب", "Sort")}
+                  <select name="sort" defaultValue={filters.sort}>
+                    <option value="">{t("الأحدث", "Newest")}</option>
+                    <option value="net">
+                      {t("الأعلى صافيًا", "Highest net")}
+                    </option>
+                    {tab === "sales" ? (
+                      <option value="date">
+                        {t("تاريخ التحصيل", "Capture date")}
+                      </option>
+                    ) : (
+                      <option value="status">{t("الحالة", "Status")}</option>
+                    )}
+                  </select>
+                </label>
+              )}
+              {supported.includes("search") &&
+                input(
+                  "search",
+                  t("بحث", "Search"),
+                  filters.search,
+                  "search",
+                  false,
+                )}
+              {supported.includes("status") && (
+                <label>
+                  {t("الحالة", "Status")}
+                  <select name="status" defaultValue={filters.status || ""}>
+                    <option value="">{t("الكل", "All")}</option>
+                    {(statusOptions[tab] || "")
+                      .split(" ")
+                      .filter(
+                        (v) => !(tab === "requests" && admin && v === "draft"),
+                      )
+                      .map((v) => (
+                        <option value={v} key={v}>
+                          {word(v, en)}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
+              <div className="teaching-filter-actions">
+                <button className="campus-btn">{t("تطبيق", "Apply")}</button>
+                <Link
+                  className="teaching-clear-link"
+                  href={path + "?tab=" + tab + "&lang=" + l}
+                >
+                  {t("مسح", "Clear")}
+                </Link>
+              </div>
+            </form>
+
+            <details className="teaching-guide">
+              <summary>
+                {t(
+                  "ملاحظات قواعد الاحتساب والتوقيت",
+                  "Accounting & Cairo timezone notes",
+                )}
+              </summary>
               <p>
-                أرقام الأسعار والمبالغ داخل تفاصيل الطلب بالقرش. نسب الخصم بنقاط
-                الأساس، ١٠٠ نقطة تعادل ١٪.
+                {t(
+                  "حركة النقد حسب شهر العملية بتوقيت القاهرة. المبيعات حسب شهر التحصيل وتظهر المرتجعات التراكمية. الكشوف حسب شهر الإقفال، والمحفظة لكل كورسات المحاضر. التقدير قبل المصروفات والرسوم غير الموثقة.",
+                  "Cash movements use the Cairo event month. Sales by capture month include cumulative refunds. Statements use closing month. Wallet covers all courses. Estimates exclude unallocated costs and missing fees.",
+                )}
               </p>
-            )}
-            {tab === "lines" && (
-              <p>
-                التوزيع بحسب صافي التحصيل المؤهل قبل الرسوم. تفاصيل التوزيع بالقرش،
-                والقيود السالبة تسويات لاحقة.
-              </p>
-            )}
-          </details>
-        </div>
-      </details>
+              {tab === "requests" && (
+                <p>
+                  {t(
+                    "تظهر المبالغ بالجنيه والنسب بالمائة. يسري الاعتماد فورًا.",
+                    "Amounts in EGP and rates in percent. Approval takes effect immediately.",
+                  )}
+                </p>
+              )}
+              {tab === "lines" && (
+                <p>
+                  التوزيع بحسب صافي التحصيل المؤهل قبل الرسوم. تفاصيل التوزيع
+                  بالقرش، والقيود السالبة تسويات لاحقة.
+                </p>
+              )}
+            </details>
+          </div>
+        </details>
+      )}
 
       {/* Organized Actions Workbench */}
       {(tabActionPanel || courseCommercialPanel) && (
@@ -1411,7 +2142,10 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
           <div className="teaching-workbench-head">
             <h2>{t("الإجراءات والعمليات", "Actions & Controls")}</h2>
             <small>
-              {t("اضغط على أي إجراء لفتح النموذج الخاص به", "Select an action below to expand its form")}
+              {t(
+                "اضغط على أي إجراء لفتح النموذج الخاص به",
+                "Select an action below to expand its form",
+              )}
             </small>
           </div>
           <div className="teaching-actions-grid">
@@ -1426,10 +2160,15 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
         <figure className="trend">
           <figcaption>
             <span>
-              {t(
-                "المحصّل والربح قبل الضريبة · حسب الشهر",
-                "Collections and profit before tax · monthly",
-              )}
+              {!admin
+                ? t(
+                    "المحصّل ومستحقاتي حسب الشهر",
+                    "Collections and earnings by month",
+                  )
+                : t(
+                    "المحصّل والربح قبل الضريبة · حسب الشهر",
+                    "Collections and profit before tax · monthly",
+                  )}
             </span>
             <span className="teaching-trend-legend">
               <span>
@@ -1438,7 +2177,9 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
               </span>
               <span>
                 <em style={{ background: "#a95200" }} />
-                {t("ربح المنصة", "Platform profit")}
+                {admin
+                  ? t("ربح المنصة", "Platform profit")
+                  : t("مستحقاتي", "My earnings")}
               </span>
               <span>
                 <em style={{ background: "#b32d2d" }} />
@@ -1449,7 +2190,7 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
           {rows.map((row) => (
             <div key={String(row.period)}>
               <b>{String(row.period)}</b>
-              {["due", "profit"].map((k) => (
+              {["due", admin ? "profit" : "earnings"].map((k) => (
                 <div key={k}>
                   <span>
                     {title(k)} · {display(k, row[k])}
@@ -1463,7 +2204,9 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
                             1,
                             ...rows.flatMap((r) => [
                               Number(r.due || 0),
-                              Math.abs(Number(r.profit || 0)),
+                              Math.abs(
+                                Number((admin ? r.profit : r.earnings) || 0),
+                              ),
                             ]),
                           ) +
                         "%",
@@ -1491,35 +2234,33 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
           </span>
         </div>
 
-        <Table
-          headers={[
-            ...(extra ? [t("الإجراءات", "Actions")] : []),
-            ...columns.map(title),
-          ]}
-          empty={t("لا توجد نتائج", "No records")}
-          rows={rows.map((r) => [
-            ...(extra ? [actions(r)] : []),
-            ...columns.map((k) => render(k, r)),
-          ])}
+        <ReportTable
+          tab={tab}
+          admin={admin}
+          en={en}
+          rows={rows}
+          actions={actions}
+          render={render}
+          title={title}
         />
-
         <div className="teaching-footer-bar">
           <div className="campus-pager" style={{ marginBlock: 0 }}>
             {page > 1 && (
               <Link href={href(tab, { ...filters, page: String(page - 1) })}>
-                السابق
+                {t("السابق", "Previous")}
               </Link>
             )}
             <span style={{ fontSize: 13, fontWeight: 800, color: "#52647c" }}>
               {t("صفحة", "Page")} {page}
             </span>
-            {rows.length === size && (
+            {data.hasNext && (
               <Link href={href(tab, { ...filters, page: String(page + 1) })}>
-                التالي
+                {t("التالي", "Next")}
               </Link>
             )}
           </div>
           <Action
+            en={en}
             admin={admin}
             open
             action="export"

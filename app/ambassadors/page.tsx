@@ -68,7 +68,13 @@ export default async function Page({
               className="campus-alt"
               href={localLink(academyOrigin + "/ambassador/dashboard", l)}
             >
-              {t("دخول السفراء", "Ambassador Login")}
+              {t("سفير حالي؟ دخول السفراء", "Current ambassador? Sign in")}
+            </Link>
+            <Link
+              className="campus-alt"
+              href={localLink(recruitmentAbsoluteUrl("/status"), l)}
+            >
+              {t("متابعة طلب سابق", "Track an application")}
             </Link>
           </div>
         </section>
@@ -119,12 +125,12 @@ export default async function Page({
             <ol>
               {[
                 t(
-                  "أرسل طلبك بحساب الطالب.",
-                  "Apply with your student account.",
+                  "املأ استمارة التقديم ببريدك وبيانات جامعتك.",
+                  "Apply with your email and university details.",
                 ),
                 t(
-                  "استلم كودك بعد الموافقة.",
-                  "Receive your code after approval.",
+                  "تابع الطلب بالبريد وفعّل حسابك بعد القبول.",
+                  "Follow your application by email and activate after approval.",
                 ),
                 t(
                   "شارك رابط الكورس مع زملائك.",
@@ -164,8 +170,8 @@ export default async function Page({
           [
             t("من يمكنه التقديم؟", "Who can apply?"),
             t(
-              "طلاب الجامعات في مصر باستخدام حساباتهم في الأكاديمية. تراجع الإدارة كل طلب.",
-              "University students in Egypt can apply through their academy account. Staff review every application.",
+              "طلاب الجامعات في مصر. تراجع الإدارة كل طلب.",
+              "University students in Egypt can apply using the application form. Staff review every application.",
             ),
           ],
           [

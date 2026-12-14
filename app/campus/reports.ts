@@ -49,11 +49,12 @@ export function saleRows(
   owner: number | null,
   f: Filters,
   limit: number | null = 25,
+  pageSize = limit ?? 25,
 ) {
   return db`select o.id,o.promo_code,c.title,s.name semester,o.status,o.due,o.refunded,o.rate,o.commission,o.verified,
     o.commission-round(o.commission::numeric*o.refunded/o.due)::int earned from campus_orders o
     join courses c on c.id=o.course_id join campus_semesters s on s.id=o.semester_id where ${salesScope(db, owner, f)}
-    order by o.verified desc,o.id desc limit ${limit} offset ${limit === null ? 0 : (f.page - 1) * limit}`;
+    order by o.verified desc,o.id desc limit ${limit} offset ${limit === null ? 0 : (f.page - 1) * pageSize}`;
 }
 export function csvCell(value: unknown) {
   const str = value instanceof Date ? value.toISOString() : String(value ?? "");

@@ -10,8 +10,16 @@
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(circle at 12% 18%, rgba(232, 138, 0, 0.16), transparent 34%),
-    radial-gradient(circle at 88% 82%, rgba(83, 113, 155, 0.2), transparent 38%),
+    radial-gradient(
+      circle at 12% 18%,
+      rgba(232, 138, 0, 0.16),
+      transparent 34%
+    ),
+    radial-gradient(
+      circle at 88% 82%,
+      rgba(83, 113, 155, 0.2),
+      transparent 38%
+    ),
     linear-gradient(145deg, #031b40 0%, #082759 62%, #0c3572 100%);
   color: #ffffff;
   padding: clamp(48px, 6.5vw, 82px) 0 clamp(54px, 7vw, 88px);
@@ -98,7 +106,9 @@
   font-size: 15px;
   font-weight: 800;
   white-space: nowrap;
-  transition: background 0.16s ease, transform 0.16s ease;
+  transition:
+    background 0.16s ease,
+    transform 0.16s ease;
 }
 
 .heroSearch button:hover {
@@ -233,7 +243,10 @@
   font-size: 13.5px;
   font-weight: 800;
   text-decoration: none;
-  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    color 0.16s ease;
 }
 
 .toolbar a:hover {
@@ -298,7 +311,11 @@
 .cardBanner {
   min-height: 96px;
   background:
-    radial-gradient(circle at 15% 20%, rgba(232, 138, 0, 0.22), transparent 55%),
+    radial-gradient(
+      circle at 15% 20%,
+      rgba(232, 138, 0, 0.22),
+      transparent 55%
+    ),
     linear-gradient(135deg, #082759 0%, #0d3a7a 100%);
   /* Leave room for the portrait below even if both badges wrap. */
   padding: 12px 20px 54px;
@@ -309,7 +326,11 @@
 
 .cardBannerFounder {
   background:
-    radial-gradient(circle at 20% 20%, rgba(243, 154, 18, 0.34), transparent 58%),
+    radial-gradient(
+      circle at 20% 20%,
+      rgba(243, 154, 18, 0.34),
+      transparent 58%
+    ),
     linear-gradient(135deg, #031b40 0%, #082759 70%, #154385 100%);
 }
 
@@ -504,7 +525,9 @@
   padding: 10px 18px;
   background: var(--orange-btn, #a95200);
   color: #ffffff;
-  transition: background 0.16s ease, transform 0.16s ease;
+  transition:
+    background 0.16s ease,
+    transform 0.16s ease;
 }
 
 .cta:hover,
@@ -603,7 +626,11 @@
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(circle at 12% 16%, rgba(232, 138, 0, 0.18), transparent 36%),
+    radial-gradient(
+      circle at 12% 16%,
+      rgba(232, 138, 0, 0.18),
+      transparent 36%
+    ),
     linear-gradient(145deg, #031b40 0%, #082759 65%, #0e3875 100%);
   color: #ffffff;
   display: grid;
@@ -800,7 +827,10 @@
   font-size: 14px;
   font-weight: 800;
   text-decoration: none;
-  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    color 0.16s ease;
 }
 
 .bio a:hover {
@@ -843,7 +873,9 @@
   color: #ffffff;
   text-decoration: none;
   margin-top: 24px;
-  transition: background 0.18s ease, border-color 0.18s ease;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
 }
 
 .byline:hover {
@@ -1110,4 +1142,157 @@
   .toolbar {
     padding: 12px 14px;
   }
+}
+
+.directoryHero {
+  padding: clamp(20px, 3vw, 42px) 0;
+}
+.directoryHeroInner {
+  grid-template-columns: minmax(0, 1fr);
+}
+.directoryHero h1 {
+  font-size: clamp(1.6rem, 3.5vw, 3rem);
+  margin: 0;
+}
+.directoryHero p {
+  margin: 8px 0 12px;
+  font-size: 1rem;
+}
+.switchLang {
+  float: inline-end;
+  color: white;
+  text-decoration: underline;
+  padding: 6px;
+}
+.heroSearch {
+  margin: 0;
+  display: flex;
+  gap: 6px;
+  max-width: 760px;
+}
+.heroSearch input {
+  min-width: 0;
+  flex: 1;
+  font-size: 1rem;
+  padding: 8px;
+}
+.heroSearch button {
+  width: auto;
+  padding: 8px 14px;
+}
+.catalogSection {
+  padding-block: 20px 50px;
+}
+.card .field {
+  margin: 0 0 8px;
+  align-self: flex-start;
+}
+.gridCompact:has(.card:only-child) {
+  grid-template-columns: minmax(0, 780px);
+  justify-content: center;
+}
+@media (min-width: 740px) {
+  .gridCompact .card:only-child .cardBody {
+    padding-inline-start: 180px;
+    position: relative;
+    padding-top: 18px;
+  }
+  .gridCompact .card:only-child .top {
+    position: absolute;
+    inset-inline-start: 26px;
+    top: 14px;
+  }
+  .gridCompact .card:only-child .avatar {
+    width: 124px;
+  }
+  .gridCompact .card:only-child .cardBanner {
+    padding-bottom: 18px;
+    min-height: 76px;
+    padding-inline-start: 168px;
+  }
+}
+.spotlight {
+  padding-block: 36px;
+}
+.spotlight .grid {
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+.highlight {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 18px;
+  padding: 18px;
+  border: 1px solid #e3dfd4;
+  border-radius: 18px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.highlight h3,
+.highlight p {
+  margin: 0;
+}
+.highlight .cta {
+  margin: 0;
+  width: auto;
+}
+@media (max-width: 650px) {
+  .highlight {
+    grid-template-columns: auto 1fr;
+    gap: 10px;
+  }
+  .highlight .avatar {
+    width: 68px;
+  }
+  .highlight .cta {
+    grid-column: 1/-1;
+  }
+}
+.leadSkills .tags li {
+  background: #eef4ff;
+  color: #082759;
+}
+.bioIndex {
+  display: grid;
+  gap: 8px;
+  margin-block: 14px;
+}
+.bioIndex a,
+.tool a {
+  text-decoration: underline;
+}
+.profile [id],
+.editor [id],
+.card [id] {
+  scroll-margin-top: 100px;
+}
+.steps {
+  font-weight: bold;
+  color: #082759;
+}
+dialog.preview {
+  margin: auto;
+  border: 0;
+  border-radius: 18px;
+  padding: 10px;
+  width: min(1150px, 96vw);
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+}
+.preview::backdrop {
+  background: #031b40ad;
+}
+.preview > button {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #082759;
+  color: white;
+  margin-bottom: 10px;
+}
+.pager {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }

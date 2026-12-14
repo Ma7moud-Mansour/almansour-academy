@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import BrandLogo from "./brand-logo";
 
 type Student = { fullName: string } | null;
@@ -15,6 +15,21 @@ export default function SiteHeader({
   en?: boolean;
 }) {
   const [menu, setMenu] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const links = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    links.current?.querySelector("a")?.focus();
+    function close(e: PointerEvent) {
+      if (
+        !links.current?.contains(e.target as Node) &&
+        !toggle.current?.contains(e.target as Node)
+      )
+        setMenu(false);
+    }
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [menu]);
   const pathname = usePathname();
   const isActive = (href: string) =>
     href === "/"
@@ -24,19 +39,53 @@ export default function SiteHeader({
   return (
     <header className="nav-wrap">
       <nav
+        onBlur={(e) => {
+          if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
+            setMenu(false);
+        }}
+        onKeyDown={(e) => {
+          if (menu && e.key === "Escape") {
+            setMenu(false);
+            toggle.current?.focus();
+          }
+        }}
         className="nav container"
         aria-label={en ? "Main navigation" : "التنقل الرئيسي"}
       >
-        <Link
-          className="brand"
-          href="/"
-          aria-label="منصة المنصور — الرئيسية"
-          onClick={() => setMenu(false)}
-        >
+        <Link className="brand" href="/" onClick={() => setMenu(false)}>
           <BrandLogo />
         </Link>
 
-        <div className={`nav-links${menu ? " open" : ""}`}>
+        <button
+          className="menu-btn"
+          type="button"
+          onClick={() => setMenu((value) => !value)}
+          aria-label={
+            en
+              ? menu
+                ? "Close menu"
+                : "Open menu"
+              : menu
+                ? "إغلاق القائمة"
+                : "فتح القائمة"
+          }
+          ref={toggle}
+          aria-controls="site-links"
+          aria-expanded={menu}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {menu ? (
+              <path d="m6 6 12 12M18 6 6 18" />
+            ) : (
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            )}
+          </svg>
+        </button>
+        <div
+          ref={links}
+          id="site-links"
+          className={`nav-links${menu ? " open" : ""}`}
+        >
           <Link
             href="/"
             className={isActive("/") ? "active" : undefined}
@@ -140,30 +189,6 @@ export default function SiteHeader({
             </>
           )}
         </div>
-
-        <button
-          className="menu-btn"
-          type="button"
-          onClick={() => setMenu((value) => !value)}
-          aria-label={
-            en
-              ? menu
-                ? "Close menu"
-                : "Open menu"
-              : menu
-                ? "إغلاق القائمة"
-                : "فتح القائمة"
-          }
-          aria-expanded={menu}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            {menu ? (
-              <path d="m6 6 12 12M18 6 6 18" />
-            ) : (
-              <path d="M4 7h16M4 12h16M4 17h16" />
-            )}
-          </svg>
-        </button>
       </nav>
     </header>
   );

@@ -89,38 +89,44 @@ export default async function CoursesPage({
             كل كورس متقسم لوحدات ومحاضرات واضحة، مع واجبات واختبارات ومتابعة
             لتقدمك.
           </p>
-          <form action="/courses">
-            {category && <input type="hidden" name="category" value={category} />}
-            <input
-              name="q"
-              defaultValue={rawSearch}
-              placeholder="ابحث باسم الكورس أو المهارة"
-              maxLength={100}
-              aria-label="ابحث في الكورسات"
-            />
-            <button type="submit">بحث</button>
-          </form>
+          {!!allCourses.length && (
+            <form action="/courses">
+              {category && (
+                <input type="hidden" name="category" value={category} />
+              )}
+              <input
+                name="q"
+                defaultValue={rawSearch}
+                placeholder="ابحث باسم الكورس أو المهارة"
+                maxLength={100}
+                aria-label="ابحث في الكورسات"
+              />
+              <button type="submit">بحث</button>
+            </form>
+          )}
         </div>
       </section>
 
       <section className="courses-catalog container">
-        <nav className="catalog-filters" aria-label="تصنيفات الكورسات">
-          <Link
-            className={!category ? "active" : ""}
-            href={filterHref("", rawSearch)}
-          >
-            كل الكورسات
-          </Link>
-          {categories.map((item) => (
+        {!!allCourses.length && (
+          <nav className="catalog-filters" aria-label="تصنيفات الكورسات">
             <Link
-              className={category === item ? "active" : ""}
-              href={filterHref(item, rawSearch)}
-              key={item}
+              className={!category ? "active" : ""}
+              href={filterHref("", rawSearch)}
             >
-              {item}
+              كل الكورسات
             </Link>
-          ))}
-        </nav>
+            {categories.map((item) => (
+              <Link
+                className={category === item ? "active" : ""}
+                href={filterHref(item, rawSearch)}
+                key={item}
+              >
+                {item}
+              </Link>
+            ))}
+          </nav>
+        )}
 
         <div className="course-grid">
           {courses.map((course, index) => (

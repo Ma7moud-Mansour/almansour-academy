@@ -60,9 +60,9 @@ export default async function DashboardPage() {
       <section className="student-month-grid container">
         {enrolled.map((course) => {
           const allLessons = course.modules.flatMap((m) => m.lessons);
-          const nextLesson =
-            allLessons.find((l) => !l.completed && l.accessible) ??
-            allLessons[0];
+          const nextLesson = allLessons.find(
+            (l) => !l.completed && l.accessible,
+          );
           const resumeHref = nextLesson
             ? `/learn/${course.slug}/lessons/${nextLesson.slug}`
             : `/learn/${course.slug}`;
@@ -79,22 +79,27 @@ export default async function DashboardPage() {
                 <b>{course.progressPercent}%</b>
               </div>
               <div
-                className="course-progress" role="progressbar" aria-valuenow={course.progressPercent} aria-valuemin={0} aria-valuemax={100}
+                className="course-progress"
+                role="progressbar"
+                aria-valuenow={course.progressPercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
                 aria-label={`نسبة الإنجاز ${course.progressPercent}%`}
               >
                 <span style={{ width: `${course.progressPercent}%` }} />
               </div>
               <div className="student-card-actions">
                 <Link href={resumeHref}>
-                  {course.completedCount > 0 &&
-                  course.completedCount < course.lessonCount
-                    ? "أكمل من حيث توقفت"
-                    : "متابعة التعلم"}
+                  {course.lessonCount > 0 &&
+                  course.completedCount === course.lessonCount
+                    ? "مراجعة الكورس"
+                    : !nextLesson
+                      ? "عرض الفهرس"
+                      : course.completedCount
+                        ? "أكمل من حيث توقفت"
+                        : "ابدأ التعلم"}
                 </Link>
-                <Link
-                  href={`/learn/${course.slug}`}
-                  className="secondary-btn"
-                >
+                <Link href={`/learn/${course.slug}`} className="secondary-btn">
                   محتوى الكورس
                 </Link>
               </div>

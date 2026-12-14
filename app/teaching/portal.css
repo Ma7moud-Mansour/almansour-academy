@@ -77,7 +77,10 @@
   font-size: 13px;
   font-weight: 800;
   text-decoration: none;
-  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    color 0.16s ease;
 }
 
 .teaching a.teaching-ghost-btn:hover {
@@ -118,7 +121,10 @@
   font-size: 13.5px;
   font-weight: 800;
   text-decoration: none;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .teaching-group-pill:hover {
@@ -170,7 +176,10 @@
   font-size: 13.5px;
   font-weight: 700;
   text-decoration: none;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .teaching-subtab:hover {
@@ -315,7 +324,9 @@
   margin: 0;
   overflow: hidden;
   box-shadow: 0 4px 16px rgba(8, 39, 89, 0.045);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
 }
 
 .campus-admin.teaching details.teaching-cluster[open] {
@@ -510,7 +521,9 @@
   gap: 10px;
 }
 
-.campus-admin.teaching details.teaching-filter-card > summary::-webkit-details-marker {
+.campus-admin.teaching
+  details.teaching-filter-card
+  > summary::-webkit-details-marker {
   display: none;
 }
 
@@ -947,14 +960,20 @@
 }
 
 /* Table Links */
-.teaching:not(.teaching-public) a:not(.teaching-group-pill):not(.teaching-subtab):not(.teaching-ghost-btn):not(.teaching-clear-link):not(.teaching-mini-link) {
+.teaching:not(.teaching-public)
+  a:not(.teaching-group-pill):not(.teaching-subtab):not(
+    .teaching-ghost-btn
+  ):not(.teaching-clear-link):not(.teaching-mini-link) {
   color: #0d4b8c;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.teaching:not(.teaching-public) a:not(.teaching-group-pill):not(.teaching-subtab):not(.teaching-ghost-btn):not(.teaching-clear-link):not(.teaching-mini-link):hover {
+.teaching:not(.teaching-public)
+  a:not(.teaching-group-pill):not(.teaching-subtab):not(
+    .teaching-ghost-btn
+  ):not(.teaching-clear-link):not(.teaching-mini-link):hover {
   color: #894000;
 }
 
@@ -1145,4 +1164,171 @@
   .teaching-data-card {
     padding: 15px;
   }
+}
+
+.teaching .report-view {
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.teaching .report-view table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.teaching .report-view :is(td, th) {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+  padding: 12px 8px;
+  line-height: 1.65;
+}
+.teaching .report-view .record-links button,
+.report-scope a {
+  color: var(--orange-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 36px;
+}
+.teaching .record-links a {
+  display: block;
+}
+.teaching .report-detail > td {
+  padding: 16px;
+  background: #f6f7fa;
+}
+.report-detail[hidden] {
+  display: none !important;
+}
+.report-detail progress {
+  max-width: 100%;
+}
+.report-view progress {
+  width: 100%;
+}
+.record-grid,
+.record-actions,
+.request-diff > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+  gap: 12px;
+  margin-block: 12px;
+}
+.record-grid > * {
+  min-width: 0;
+}
+.record-grid dt,
+.request-diff small {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+.record-grid dd {
+  white-space: pre-wrap;
+  margin: 0;
+}
+.request-diff > div {
+  background: white;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+}
+.request-diff .different {
+  border-inline-start: 4px solid var(--orange-btn);
+}
+.request-diff > div > * {
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.request-diff > div > strong,
+.request-diff > div > b {
+  grid-column: 1/-1;
+}
+.teaching .record-actions:has(details[open]) {
+  grid-template-columns: 1fr;
+}
+.report-scope {
+  color: var(--ink-muted);
+  font-weight: 500;
+  font-size: 15px;
+}
+.teaching
+  .report-view
+  :is(form, input, textarea, select, details, .teaching-action) {
+  max-width: 100%;
+  min-width: 0;
+}
+.teaching .teaching-actions-grid:has(details[open]) {
+  grid-template-columns: 1fr;
+}
+.teaching .campus-form :is(.campus-alt, .campus-btn) {
+  white-space: normal;
+  max-width: 100%;
+}
+.teaching input[readonly] {
+  background: #edf1f5;
+}
+.teaching .report-view pre {
+  max-width: 100%;
+}
+@container (max-width:790px) {
+  .teaching .report-view thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .teaching .report-view :is(table, tbody, tr, td) {
+    display: block;
+    width: 100%;
+  }
+  .teaching .report-view .report-entry {
+    padding: 6px 12px;
+    border-bottom: 2px solid var(--line);
+  }
+  .teaching .report-view .report-entry td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 0;
+    flex-wrap: wrap;
+  }
+  .teaching .report-entry td[data-label]::before {
+    content: attr(data-label);
+    color: var(--ink-muted);
+    font-weight: 700;
+  }
+  .teaching .report-entry td > * {
+    max-width: 100%;
+  }
+  .teaching .record-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.teaching-notice {
+  position: sticky;
+  top: 76px;
+  z-index: 6;
+  background: #e7f9f0;
+  color: #07472f;
+  border: 1px solid #86b49e;
+  border-radius: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  box-shadow: 0 3px 12px #08275912;
+}
+.teaching-notice a,
+.teaching-notice button {
+  text-decoration: underline;
+  font-weight: 700;
+  color: inherit;
+}
+.teaching-notice button {
+  margin-inline-start: auto;
 }

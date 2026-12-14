@@ -189,11 +189,7 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
   return (
     <main className="auth-page" dir="rtl">
       <section className="auth-visual">
-        <Link
-          href="/"
-          className="auth-brand"
-          aria-label="منصة المنصور — الرئيسية"
-        >
+        <Link href="/" className="auth-brand">
           <BrandLogo subtitle="أكاديمية البرمجة" />
         </Link>
         <div className="auth-copy">
@@ -267,7 +263,9 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
                 ? "اكتب بياناتك عشان تنضم لطلاب المنصور."
                 : resetStep
                   ? "هنأكد ملكية بريدك بكود من 6 أرقام."
-                  : "اكتب بياناتك عشان تدخل على حسابك."}
+                  : instructor
+                    ? "استخدم حساب التدريس أو حساب الطالب المرتبط به. أول مرة؟ افتح دعوة التدريس من بريدك أولًا."
+                    : "اكتب بياناتك عشان تدخل على حسابك."}
             </p>
           </div>
 

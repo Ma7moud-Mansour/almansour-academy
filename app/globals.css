@@ -1127,7 +1127,7 @@ svg {
 .student em {
   margin-right: auto;
   font-style: normal;
-  color: #d9e1eb;
+  color: var(--ink-muted);
   font-size: 24px;
   font-weight: 900;
 }
@@ -2076,7 +2076,7 @@ footer {
 
 .lecture-number {
   font: 900 22px Consolas, monospace;
-  color: #8f9eb3;
+  color: var(--ink-muted);
 }
 
 .lecture-catalog article > div {
@@ -5316,3 +5316,14 @@ footer {
     scroll-behavior: auto !important;
   }
 }
+
+.queue-tools,.editor-save{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 0}
+.queue-tools input,.queue-tools button,.editor-save button[type=button]{background:white;border:1px solid #bfccdd;padding:8px;border-radius:8px;color:#082759}
+.admin-modal form.content-builder-form{width:min(900px,100%);scroll-padding-block:95px;max-height:90dvh;padding-block:0}
+.content-builder-form h3,.editor-save{grid-column:1/-1;margin:0}
+.content-builder-form .modal-head,.editor-save{position:sticky;z-index:2;background:white;padding-block:12px}
+.content-builder-form .modal-head{top:0;border-bottom:1px solid #dde4ec}
+.editor-save{bottom:0;border-top:1px solid #dde4ec;justify-content:flex-end}
+.editor-save .save-button{width:auto;margin:0;padding:10px 14px}
+.editor-save [role=alert]{color:#a01b1b}
+@media(max-width:540px){.admin-modal form.content-builder-form{padding-inline:12px;grid-template-columns:minmax(0,1fr)}.editor-save{gap:6px;font-size:14px}}
