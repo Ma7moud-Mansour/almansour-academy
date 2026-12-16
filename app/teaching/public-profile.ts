@@ -1,4 +1,9 @@
 import sharp from "sharp";
+import {
+  portraitMaxBytes,
+  portraitMaxPixels,
+  portraitMinSide,
+} from "./portrait.ts";
 import type { Tx } from "../campus/finance.ts";
 import { integer, requireValue, ProgramError } from "../campus/rules.ts";
 import { audit, profile, type Actor } from "./service.ts";
@@ -41,21 +46,21 @@ async function portrait(
     typeof input === "string" &&
       input.length <= 480000 &&
       /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(input),
-    "JPEG, PNG or WebP only · 350 KB",
+    "اختر صورة JPEG أو PNG أو WebP · JPEG, PNG or WebP only",
   );
   const bytes = Buffer.from(input.split(",")[1], "base64");
-  requireValue(bytes.length <= 350 * 1024, "Image too large");
+  requireValue(bytes.length <= portraitMaxBytes, "Image too large");
   let large, thumb;
   try {
     const image = sharp(bytes, {
-      limitInputPixels: 16000000,
+      limitInputPixels: portraitMaxPixels,
       failOn: "warning",
     });
     const meta = await image.metadata();
     if (
       !input.startsWith("data:image/" + meta.format + ";") ||
       (meta.pages ?? 1) !== 1 ||
-      Math.min(meta.width, meta.height) < 96
+      Math.min(meta.width, meta.height) < portraitMinSide
     )
       throw Error();
     large = await image
@@ -73,7 +78,7 @@ async function portrait(
       .toBuffer();
   } catch {
     throw new ProgramError(
-      "صورة غير صالحة · Invalid image (96 px minimum, 16 MP maximum)",
+      "تعذّرت قراءة الصورة. جرّب صورة أخرى. · Cannot read image. Try another one.",
     );
   }
   const [row] =

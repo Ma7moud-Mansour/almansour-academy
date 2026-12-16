@@ -512,6 +512,56 @@ test(
         await page.getByText("Instructors · 4").waitFor();
         await page.goto(origin + "/instructor?tab=public&lang=en");
         await page.waitForLoadState("networkidle");
+        const picker = page.getByLabel("Portrait", { exact: true });
+        const photo = page.getByAltText("Current portrait");
+        const original = await sharp({
+          create: {
+            width: 1800,
+            height: 1600,
+            channels: 3,
+            noise: { type: "gaussian", mean: 128, sigma: 60 },
+          },
+        })
+          .png()
+          .toBuffer();
+        assert.ok(original.length > 5 * 1024 * 1024);
+        await picker.setInputFiles({
+          name: "portrait.png",
+          mimeType: "image/png",
+          buffer: original,
+        });
+        await page
+          .locator('img[alt="Current portrait"][src^="data:image/webp"]')
+          .waitFor();
+        await page.locator("fieldset:enabled input[type=file]").waitFor();
+        const prepared = await photo.getAttribute("src");
+        const packed = Buffer.from(prepared.split(",")[1], "base64");
+        assert.ok(packed.length <= 320 * 1024);
+        assert.ok((await sharp(packed).metadata()).width <= 1600);
+        t.diagnostic(
+          `Portrait compressed from ${original.length} to ${packed.length} bytes`,
+        );
+        await picker.setInputFiles({
+          name: "invalid.jpg",
+          mimeType: "image/jpeg",
+          buffer: Buffer.from("invalid"),
+        });
+        await page
+          .getByRole("alert")
+          .filter({ hasText: "Cannot process" })
+          .waitFor();
+        await picker.evaluate((input) => {
+          const files = new DataTransfer();
+          files.items.add(
+            new File([new Uint8Array(15 * 1024 * 1024 + 1)], "large.png", {
+              type: "image/png",
+            }),
+          );
+          input.files = files.files;
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        await page.getByRole("alert").filter({ hasText: "15 MB" }).waitFor();
+        assert.equal(await photo.getAttribute("src"), prepared);
         await page.locator("[name=intro]").fill("Proposed via browser");
         await page.getByRole("button", { name: "Preview proposal" }).click();
         await page
@@ -523,7 +573,16 @@ test(
           await page.locator("[name=intro]").inputValue(),
           "Proposed via browser",
         );
+        const submission = page.waitForResponse(
+          (r) =>
+            r.url() === origin + "/api/teaching" &&
+            r.request().method() === "POST",
+        );
         await page.getByRole("button", { name: "Submit for review" }).click();
+        const response = await submission;
+        assert.equal(response.status(), 200);
+        assert.equal(response.request().postDataJSON().image, prepared);
+        assert.ok(response.request().postDataBuffer().length <= 512 * 1024);
         await page.getByText("Pending review", { exact: true }).waitFor();
         await page.goto(origin + "/control/teaching/1?tab=public&lang=en");
         await page.getByText("Review proposal", { exact: true }).waitFor();

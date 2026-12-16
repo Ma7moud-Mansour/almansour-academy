@@ -18,6 +18,12 @@ import {
   type PublicBio,
 } from "./bio";
 import type { Workspace } from "./public-profile";
+import {
+  originalMaxMB,
+  originalMaxMP,
+  portraitMinSide,
+  preparePortrait,
+} from "./portrait";
 import { ProfileView } from "../instructors/person";
 import s from "../instructors/people.module.css";
 
@@ -76,6 +82,7 @@ export default function Editor({
   const lastField = useRef<HTMLElement | null>(null);
   const [content, setContent] = useState(d.content);
   const [image, setImage] = useState<string | null>();
+  const [preparing, setPreparing] = useState(false);
   const [settings, setSettings] = useState<Options>(d.options);
   const [feedback, setFeedback] = useState("");
   const [preview, setPreview] = useState<"draft" | "published" | null>(null);
@@ -173,28 +180,59 @@ export default function Editor({
   }
   const review = (status: string) =>
     send("review", { revision: d.revision, feedback, status });
-  function upload(file: File | undefined) {
-    if (!file) return;
+  async function upload(file: File | undefined) {
+    if (!file || busy) return;
     setError("");
-    if (
-      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-      file.size > 350 * 1024
-    ) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setError(
         t(
-          "اختر صورة صالحة لا تتجاوز ٣٥٠ كيلوبايت",
-          "Choose a valid image up to 350 KB",
+          "اختر صورة بصيغة JPEG أو PNG أو WebP.",
+          "Choose a JPEG, PNG or WebP image.",
         ),
       );
       return;
     }
-    const reader = new FileReader();
+    if (file.size > originalMaxMB * 1024 * 1024) {
+      setError(
+        t(
+          `اختر صورة لا يتجاوز حجمها ${originalMaxMB} ميجابايت.`,
+          `Choose an image up to ${originalMaxMB} MB.`,
+        ),
+      );
+      return;
+    }
     setBusy(true);
-    reader.onload = () => setImage(String(reader.result));
-    reader.onerror = () =>
-      setError(t("تعذر قراءة الصورة", "Cannot read image"));
-    reader.onloadend = () => setBusy(false);
-    reader.readAsDataURL(file);
+    setPreparing(true);
+    try {
+      const result = await preparePortrait(file);
+      if (result === "tooSmall") {
+        setError(
+          t(
+            `اختر صورة بعرض وارتفاع لا يقل كل منهما عن ${portraitMinSide} بكسل.`,
+            `Choose an image at least ${portraitMinSide} pixels wide and tall.`,
+          ),
+        );
+      } else if (result === "tooLarge") {
+        setError(
+          t(
+            `اختر صورة بدقة لا تتجاوز ${originalMaxMP} ميجابكسل.`,
+            `Choose an image up to ${originalMaxMP} megapixels.`,
+          ),
+        );
+      } else {
+        setImage(result);
+      }
+    } catch {
+      setError(
+        t(
+          "تعذّر تجهيز الصورة. جرّب صورة أخرى.",
+          "Cannot process this image. Try another one.",
+        ),
+      );
+    } finally {
+      setPreparing(false);
+      setBusy(false);
+    }
   }
   function toggle(which: "draft" | "published") {
     setPreview(preview === which ? null : which);
@@ -393,10 +431,10 @@ export default function Editor({
             }}
           >
             <label>
-              {t("الصورة الشخصية", "Portrait")} · JPEG / PNG / WebP · ≥ 96 px ·
-              ≤ 16 MP · ≤ 350 KB
+              {t("الصورة الشخصية", "Portrait")}
               <input
                 type="file"
+                aria-describedby="portrait-help"
                 accept="image/jpeg,image/webp,image/png"
                 onChange={(e) => {
                   upload(e.target.files?.[0]);
@@ -404,6 +442,19 @@ export default function Editor({
                 }}
               />
             </label>
+            <small id="portrait-help">
+              <bdi dir="ltr">
+                JPEG / PNG / WebP · {originalMaxMB} MB · {originalMaxMP} MP
+              </bdi>
+              {" · "}
+              {t(
+                `الحد الأدنى ${portraitMinSide} × ${portraitMinSide} بكسل. نضغط الصور الكبيرة تلقائيًا قبل الرفع.`,
+                `Minimum ${portraitMinSide} × ${portraitMinSide} pixels. Large images are compressed automatically before upload.`,
+              )}
+            </small>
+            {preparing && (
+              <p role="status">{t("جارٍ تجهيز الصورة…", "Preparing image…")}</p>
+            )}
             {photo && (
               <div className={s.actions}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}

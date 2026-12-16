@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import sharp from "sharp";
 export async function checkUi({ browser, origin, get, student, owner, t }) {
   const page = await browser.newPage({ viewport: { width: 390, height: 840 } });
   page.setDefaultTimeout(5000);
@@ -51,6 +52,26 @@ export async function checkUi({ browser, origin, get, student, owner, t }) {
   const vis = page.getByRole("checkbox", { name: "Public visibility" });
   assert.ok(await vis.isDisabled());
   await page.locator("#publish-hint").waitFor();
+  // A high-resolution phone photo can exceed 16 MP even below the byte limit.
+  const phonePhoto = await sharp({
+    create: { width: 4800, height: 3600, channels: 3, background: "#4178ea" },
+  })
+    .jpeg()
+    .toBuffer();
+  assert.ok(phonePhoto.length < 320 * 1024);
+  await page.getByLabel("Portrait", { exact: true }).setInputFiles({
+    name: "phone.jpg",
+    mimeType: "image/jpeg",
+    buffer: phonePhoto,
+  });
+  const portrait = page.getByAltText("Current portrait");
+  await portrait.waitFor();
+  const resized = Buffer.from(
+    (await portrait.getAttribute("src")).split(",")[1],
+    "base64",
+  );
+  const meta = await sharp(resized).metadata();
+  assert.deepEqual([meta.width, meta.height], [1600, 1200]);
   for (const tab of "overview people requests courses legacy sales students promos attribution cash reconcile fees expenses closing lines wallet payouts terms audit".split(
     " ",
   )) {
