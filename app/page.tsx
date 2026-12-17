@@ -32,7 +32,7 @@ export default async function Home({
   if (isCampusHost(requestHost(await headers())))
     return <CampusLanding searchParams={searchParams} />;
   const [content, student] = await Promise.all([
-    getHomepageContent().catch((error) => {
+    getHomepageContent(6).catch((error) => {
       console.error("Homepage content load failed", error);
       return { courses: [], faqs: [], testimonials: [] };
     }),

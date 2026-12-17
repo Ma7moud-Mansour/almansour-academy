@@ -115,7 +115,7 @@ export default async function Page({ params, searchParams }: Props) {
           <Link href={path + suffix(!en)}>{en ? "العربية" : "English"}</Link>
         </div>
         <ProfileView
-          alternatives={!p.courseCount && (await getPublicCourses()).length > 0}
+          alternatives={!p.courseCount && (await getPublicCourses(undefined, 1)).length > 0}
           person={p}
           en={en}
           actions={<Share en={en} name={p.name} url={url} />}

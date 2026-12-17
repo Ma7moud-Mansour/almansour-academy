@@ -20,7 +20,7 @@
   grid-template-columns: 276px minmax(0, 1fr);
   background: var(--control-bg);
   color: var(--control-ink);
-  font-family: "Tajawal", Arial, sans-serif;
+  font-family: var(--tajawal-ar), var(--tajawal-latin), Arial, sans-serif;
   direction: rtl;
 }
 
@@ -1013,7 +1013,7 @@
   place-items: center;
   background: var(--cream, #faf8f3);
   color: var(--navy, #082759);
-  font-family: "Tajawal", Arial, sans-serif;
+  font-family: var(--tajawal-ar), var(--tajawal-latin), Arial, sans-serif;
 }
 
 .control-login-shell {

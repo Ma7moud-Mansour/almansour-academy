@@ -1,18 +1,7 @@
 import Link from "next/link";
-import { and, count, countDistinct, desc, eq, inArray } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { getDb, getClient } from "../../../db";
-import {
-  admins,
-  assignments,
-  assignmentAttempts,
-  auditLogs,
-  courseReviews,
-  courses,
-  enrollments,
-  quizzes,
-  quizAttempts,
-  students,
-} from "../../../db/schema";
+import { admins, auditLogs } from "../../../db/schema";
 import { requireControlAdmin } from "../control-access";
 import ControlPageHeader from "../page-header";
 
@@ -21,81 +10,38 @@ export const dynamic = "force-dynamic";
 export default async function ControlDashboardPage() {
   const admin = await requireControlAdmin();
   const db = getDb();
-  const courseScope =
-    admin.role === "instructor"
-      ? eq(courses.instructorId, admin.id)
-      : undefined;
   const managesPlatform =
     admin.role === "super_admin" || admin.role === "admin";
   const moderatesContent = managesPlatform || admin.role === "content_editor";
+  const scope =
+    admin.role === "instructor"
+      ? sql`where instructor_id = ${admin.id}`
+      : sql``;
 
-  const [
-    courseRows,
-    publishedRows,
-    studentRows,
-    enrollmentRows,
-    assignmentRows,
-    quizRows,
-    pendingAssignmentRows,
-    pendingQuizRows,
-    reviewRows,
-    activity,
-  ] = await Promise.all([
-    db.select({ value: count() }).from(courses).where(courseScope),
-    db
-      .select({ value: count() })
-      .from(courses)
-      .where(and(courseScope, eq(courses.published, true))),
-    managesPlatform
-      ? db.select({ value: count() }).from(students)
-      : db
-          .select({ value: countDistinct(enrollments.studentId) })
-          .from(enrollments)
-          .innerJoin(courses, eq(enrollments.courseId, courses.id))
-          .where(
-            and(
-              courseScope,
-              inArray(enrollments.status, ["active", "completed"]),
-            ),
-          ),
-    db
-      .select({ value: count() })
-      .from(enrollments)
-      .innerJoin(courses, eq(enrollments.courseId, courses.id))
-      .where(
-        and(courseScope, inArray(enrollments.status, ["active", "completed"])),
-      ),
-    db
-      .select({ value: count() })
-      .from(assignments)
-      .innerJoin(courses, eq(assignments.courseId, courses.id))
-      .where(courseScope),
-    db
-      .select({ value: count() })
-      .from(quizzes)
-      .innerJoin(courses, eq(quizzes.courseId, courses.id))
-      .where(courseScope),
-    db
-      .select({ value: count() })
-      .from(assignmentAttempts)
-      .innerJoin(
-        assignments,
-        eq(assignmentAttempts.assignmentId, assignments.id),
-      )
-      .innerJoin(courses, eq(assignments.courseId, courses.id))
-      .where(and(courseScope, eq(assignmentAttempts.status, "submitted"))),
-    db
-      .select({ value: count() })
-      .from(quizAttempts)
-      .innerJoin(quizzes, eq(quizAttempts.quizId, quizzes.id))
-      .innerJoin(courses, eq(quizzes.courseId, courses.id))
-      .where(and(courseScope, eq(quizAttempts.status, "submitted"))),
-    moderatesContent
-      ? db
-          .select({ value: count() })
-          .from(courseReviews)
-          .where(eq(courseReviews.status, "pending"))
-      : Promise.resolve([{ value: 0 }]),
+  // Resolve course scope once, without multiplying rows across attempts and enrollments.
+  const [[counts], activity, [queue]] = await Promise.all([
+    db.execute<{
+      total: number;
+      published: number;
+      students: number;
+      enrolled: number;
+      assignments: number;
+      quizzes: number;
+      pending: number;
+      reviews: number;
+    }>(sql`with scoped as (select id,published from courses ${scope})
+      select (select count(*) from scoped)::int total,
+       (select count(*) from scoped where published)::int published,
+       ${managesPlatform ? sql`(select count(*) from students)` : sql`count(distinct e.student_id)`}::int students,
+       count(*)::int enrolled,
+       (select count(*) from assignments a join scoped c on c.id=a.course_id)::int assignments,
+       (select count(*) from quizzes q join scoped c on c.id=q.course_id)::int quizzes,
+       ((select count(*) from assignment_attempts t join assignments a on a.id=t.assignment_id
+          join scoped c on c.id=a.course_id where t.status='submitted') +
+        (select count(*) from quiz_attempts t join quizzes q on q.id=t.quiz_id
+          join scoped c on c.id=q.course_id where t.status='submitted'))::int pending,
+       ${moderatesContent ? sql`(select count(*) from course_reviews where status='pending')` : sql`0`}::int reviews
+      from enrollments e join scoped c on e.course_id=c.id where e.status in ('active','completed')`),
     managesPlatform
       ? db
           .select({
@@ -110,36 +56,38 @@ export default async function ControlDashboardPage() {
           .orderBy(desc(auditLogs.createdAt))
           .limit(6)
       : Promise.resolve([]),
+    admin.role === "super_admin"
+      ? getClient()`select
+ (select count(*) from (select distinct on (teacher) status from teaching_bios order by teacher,id desc)b where status='pending') profiles,
+ (select count(*) from teaching_sales s join campus_orders o on o.id=s.receipt
+   where o.verified is not null and not exists(select from teaching_fees f where f.receipt=s.receipt)) missing,
+ count(*) filter(where kind='content') content,count(*) filter(where kind='price') price,count(*) filter(where kind='promo') promo from teaching_requests where status='pending'`
+      : [],
   ]);
-
-  const number = (rows: { value: number }[]) => Number(rows[0]?.value ?? 0);
-  const courseCount = number(courseRows);
-  const pendingGrading =
-    number(pendingAssignmentRows) + number(pendingQuizRows);
-  const assessmentCount = number(assignmentRows) + number(quizRows);
+  const pendingGrading = counts.pending;
   const stats = [
     {
       label: "إجمالي الكورسات",
-      value: courseCount,
-      detail: `${number(publishedRows)} منشور`,
+      value: counts.total,
+      detail: `${counts.published} منشور`,
       tone: "navy",
     },
     {
       label: managesPlatform ? "الطلاب المسجلون" : "طلاب كورساتك",
-      value: number(studentRows),
+      value: counts.students,
       detail: "حساب موثق",
       tone: "blue",
     },
     {
       label: "الاشتراكات النشطة",
-      value: number(enrollmentRows),
+      value: counts.enrolled,
       detail: "صلاحية وصول",
       tone: "green",
     },
     {
       label: "التقييمات التعليمية",
-      value: assessmentCount,
-      detail: `${number(assignmentRows)} واجب · ${number(quizRows)} اختبار`,
+      value: counts.assignments + counts.quizzes,
+      detail: `${counts.assignments} واجب · ${counts.quizzes} اختبار`,
       tone: "purple",
     },
     {
@@ -152,20 +100,13 @@ export default async function ControlDashboardPage() {
       ? [
           {
             label: "تقييمات للمراجعة",
-            value: number(reviewRows),
+            value: counts.reviews,
             detail: "قبل النشر على الموقع",
             tone: "rose",
           },
         ]
       : []),
   ];
-  const [queue] =
-    admin.role === "super_admin"
-      ? await getClient()`select
- (select count(*) from (select distinct on (teacher) status from teaching_bios order by teacher,id desc)b where status='pending') profiles,
- (select count(*) from teaching_report where fees is null) missing,
- count(*) filter(where kind='content') content,count(*) filter(where kind='price') price,count(*) filter(where kind='promo') promo from teaching_requests where status='pending'`
-      : [];
   const quickLinks = getQuickLinks(admin.role);
 
   return (
@@ -223,7 +164,7 @@ export default async function ControlDashboardPage() {
                 "teaching?tab=reconcile&status=missing_fee",
               ],
             ].map(([name, value, target]) => (
-              <Link key={target} href={"/control/" + target}>
+              <Link prefetch={false} key={target} href={"/control/" + target}>
                 <span>{value}</span>
                 <b>{name}</b>
               </Link>
@@ -257,7 +198,7 @@ export default async function ControlDashboardPage() {
           </header>
           <div className="control-quick-grid">
             {quickLinks.map((item) => (
-              <Link href={item.href} key={item.href}>
+              <Link prefetch={false} href={item.href} key={item.href}>
                 <span>{item.mark}</span>
                 <div>
                   <b>{item.title}</b>

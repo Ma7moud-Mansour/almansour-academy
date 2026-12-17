@@ -6,7 +6,7 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   color: var(--navy, #082759);
-  font-family: "Tajawal", Arial, sans-serif;
+  font-family: var(--tajawal-ar), var(--tajawal-latin), Arial, sans-serif;
 }
 
 /* Header */

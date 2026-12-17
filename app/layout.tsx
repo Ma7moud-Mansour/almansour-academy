@@ -1,9 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import "@fontsource/tajawal/400.css";
-import "@fontsource/tajawal/500.css";
-import "@fontsource/tajawal/700.css";
-import "@fontsource/tajawal/800.css";
+import { academyArabic, academyLatin } from "./fonts";
 import "./globals.css";
 import {
   absoluteUrl,
@@ -119,7 +116,7 @@ export default async function RootLayout({
 }>) {
   const nonce = (await headers()).get("x-nonce") || undefined;
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" className={[academyArabic.variable, academyLatin.variable].join(" ")}>
       <body>
         <script
           nonce={nonce}

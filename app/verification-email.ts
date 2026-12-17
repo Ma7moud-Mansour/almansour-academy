@@ -1,3 +1,4 @@
+import { timed } from "./performance.ts";
 const CODE_TTL_MINUTES = 10;
 
 export function createVerificationCode() {
@@ -98,9 +99,9 @@ async function sendCodeEmail(email: string, subject: string, html: string, text:
   const from = process.env.RESEND_FROM_EMAIL;
   if (!apiKey || !from) throw new Error("Resend is not configured");
 
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await timed("mail.delivery", () => fetch("https://api.resend.com/emails", {
     method: "POST",
-    signal,
+    signal: signal ?? AbortSignal.timeout(10000),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
@@ -110,7 +111,7 @@ async function sendCodeEmail(email: string, subject: string, html: string, text:
       to: [email],
       subject, html, text,
     }),
-  });
+  }));
 
   if (!response.ok) {
     console.error("Resend email failed", response.status);

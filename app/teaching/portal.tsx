@@ -2,6 +2,7 @@ import { DetailValues } from "../detail-values";
 import ProfilePanel from "./profile-panel";
 import { statuses } from "./bio";
 import Link from "next/link";
+import { markRole, transaction } from "../performance";
 import { getClient } from "@/db";
 import { report } from "./reports";
 import { allowed, reportOptions } from "./report-options";
@@ -1057,9 +1058,11 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
   };
   let data;
   try {
-    data = await getClient().begin((tx) =>
-      report(tx, actor, { ...filters, tab }),
-    );
+    markRole(admin ? "admin" : "instructor");
+    data = await transaction((acquired) => getClient().begin((tx) => {
+      acquired();
+      return report(tx, actor, { ...filters, tab });
+    }));
   } catch (e) {
     if (
       !admin &&
@@ -1149,6 +1152,7 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
     if (r[key] != null && (key === "course" || (key === "teacher" && admin)))
       return (
         <Link
+          prefetch={false}
           href={href(key === "course" ? "courses" : "sales", {
             [key]: value,
             search: "",
@@ -1308,7 +1312,7 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
     }
     if (tab === "sales")
       return (
-        <Link href={href("lines", { receipt: String(r.receipt), period: "" })}>
+        <Link prefetch={false} href={href("lines", { receipt: String(r.receipt), period: "" })}>
           {t("كشف الإيصال", "Receipt statement")} #{String(r.receipt)}
         </Link>
       );
@@ -1926,6 +1930,7 @@ export default async function Portal({ actor, q }: { actor: Actor; q: Query }) {
                                 ([targetTab, arLbl, enLbl]) => (
                                   <Link
                                     key={targetTab}
+                                    prefetch={false}
                                     className="teaching-mini-link"
                                     href={href(targetTab)}
                                   >

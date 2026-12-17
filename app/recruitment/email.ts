@@ -1,3 +1,4 @@
+import { timed } from "../performance.ts";
 import type { RecruitmentLang } from "./constants.ts";
 
 export type EmailDeliveryResult = {
@@ -89,8 +90,9 @@ export async function sendRecruitmentEmail(params: {
     .join("\n");
 
   try {
-    const response = await fetch("https://api.resend.com/emails", {
+    const response = await timed("mail.delivery", () => fetch("https://api.resend.com/emails", {
       method: "POST",
+      signal: AbortSignal.timeout(10000),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
@@ -102,7 +104,7 @@ export async function sendRecruitmentEmail(params: {
         html,
         text,
       }),
-    });
+    }));
     if (!response.ok) {
       const details = (await response.text()).slice(0, 300);
       console.error("Recruitment email delivery failed:", response.status);
@@ -115,7 +117,7 @@ export async function sendRecruitmentEmail(params: {
   } catch (error) {
     const message =
       error instanceof Error ? error.message.slice(0, 240) : "Network failure";
-    console.error("Recruitment email delivery threw:", message);
+    console.error("Recruitment email delivery failed", error instanceof Error && error.name === "TimeoutError" ? "timeout" : "network");
     return { status: "failed", errorMessage: message };
   }
 }

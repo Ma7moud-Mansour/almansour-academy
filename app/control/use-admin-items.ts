@@ -14,7 +14,7 @@ export function useAdminItems<T>(url: string) {
     try {
       const res = await fetch(url, {
         cache: "no-store",
-        signal: controller.signal,
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
       });
       const body = await res.json();
       if (!res.ok || !Array.isArray(body.items)) throw Error();

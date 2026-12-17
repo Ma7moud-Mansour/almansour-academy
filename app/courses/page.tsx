@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import CourseCard from "./course-card";
-import { getPublicCourses } from "../public-content";
+import { catalogKeys, getPublicCourses } from "../public-content";
 import { absoluteUrl, SITE_NAME } from "../seo";
 import SiteFooter from "../site-footer";
 import SiteHeader from "../site-header";
@@ -24,11 +24,11 @@ export const metadata: Metadata = {
 export default async function CoursesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; q?: string }>;
+  searchParams: Promise<{ category?: string; q?: string; page?: string }>;
 }) {
   const [student, allCourses, query, nonce] = await Promise.all([
     getStudent(),
-    getPublicCourses(),
+    searchParams.then(({ q }) => catalogKeys(Boolean(clean(q)))),
     searchParams,
     headers().then((value) => value.get("x-nonce") || undefined),
   ]);
@@ -50,13 +50,25 @@ export default async function CoursesPage({
           .toLocaleLowerCase("ar")
           .includes(search)),
   );
+  const pageSize = 24;
+  const pages = Math.ceil(courses.length / pageSize);
+  const page = Math.max(
+    1,
+    Math.min(pages, Number.parseInt(clean(query.page), 10) || 1),
+  );
+  const start = (page - 1) * pageSize;
+  const pageIds = courses.slice(start, start + pageSize).map((course) => course.id);
+  // Recheck publication and suspension when fetching details for the page.
+  const visible = pageIds.length
+    ? await getPublicCourses(undefined, undefined, pageIds)
+    : [];
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "ItemList",
     name: `كورسات ${SITE_NAME}`,
-    itemListElement: allCourses.map((course, index) => ({
+    itemListElement: visible.map((course, index) => ({
       "@type": "ListItem",
-      position: index + 1,
+      position: start + index + 1,
       item: {
         "@type": "Course",
         name: course.title,
@@ -129,10 +141,31 @@ export default async function CoursesPage({
         )}
 
         <div className="course-grid">
-          {courses.map((course, index) => (
-            <CourseCard key={course.id} course={course} index={index} />
+          {visible.map((course, index) => (
+            <CourseCard key={course.id} course={course} index={start + index} />
           ))}
         </div>
+
+        {pages > 1 && (
+          <nav
+            className="catalog-filters catalog-pages"
+            aria-label="صفحات الكورسات"
+          >
+            {page > 1 && (
+              <Link rel="prev" href={filterHref(category, rawSearch, page - 1)}>
+                السابق
+              </Link>
+            )}
+            <span>
+              صفحة {page} من {pages}
+            </span>
+            {page < pages && (
+              <Link rel="next" href={filterHref(category, rawSearch, page + 1)}>
+                التالي
+              </Link>
+            )}
+          </nav>
+        )}
 
         {!courses.length && (
           <div className="student-empty">
@@ -166,10 +199,11 @@ export default async function CoursesPage({
   );
 }
 
-function filterHref(category: string, q: string) {
+function filterHref(category: string, q: string, page = 1) {
   const params = new URLSearchParams();
   if (category) params.set("category", category);
   if (q) params.set("q", q);
+  if (page > 1) params.set("page", String(page));
   const qs = params.toString();
   return qs ? `/courses?${qs}` : "/courses";
 }

@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { groupBy } from "./group-by";
+import { sql, and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { getDb } from "../db";
 import {
   announcements,
@@ -12,6 +13,48 @@ import {
   quizzes,
 } from "../db/schema";
 import type { CurrentStudent } from "./student-session";
+
+// Dashboard cards need counts and one resume URL, never the lesson bodies.
+export async function getDashboardCourses(student: CurrentStudent) {
+  const rows = await getDb()
+    .select({
+      id: courses.id,
+      title: courses.title,
+      slug: courses.slug,
+      level: courses.level,
+      description: courses.description,
+      lessonCount: sql<number>`progress.lessons`.mapWith(Number),
+      completedCount: sql<number>`progress.done`.mapWith(Number),
+      nextSlug: sql<string | null>`progress.resume`,
+    })
+    .from(enrollments)
+    .innerJoin(courses, eq(enrollments.courseId, courses.id))
+    .innerJoin(
+      sql`lateral (
+      select count(*) lessons, count(*) filter(where lp.completed) done,
+        (array_agg(l.slug order by m.sort_order,m.id,l.sort_order,l.id)
+          filter(where lp.completed is not true))[1] resume
+      from course_modules m
+      join lessons l on l.module_id=m.id and l.published
+      left join lesson_progress lp on lp.lesson_id=l.id and lp.student_id=${student.id}
+      where m.course_id=${courses.id} and m.published
+    ) progress`,
+      sql`true`,
+    )
+    .where(
+      and(
+        eq(enrollments.studentId, student.id),
+        inArray(enrollments.status, ["active", "completed"]),
+      ),
+    )
+    .orderBy(asc(courses.sortOrder), asc(courses.id));
+  return rows.map((row) => ({
+    ...row,
+    progressPercent: row.lessonCount
+      ? Math.round(100 * (row.completedCount / row.lessonCount))
+      : 0,
+  }));
+}
 
 export async function getStudentCatalog(
   student: CurrentStudent,
@@ -108,20 +151,18 @@ export async function getStudentCatalog(
     progressRows.filter((row) => row.completed).map((row) => row.lessonId),
   );
 
+  const byCourse = groupBy(moduleRows, (m) => m.courseId);
+  const byModule = groupBy(lessonRows, (l) => l.moduleId);
   return courseRows.map((course) => {
     const enrolled = activeCourseIds.has(course.id);
-    const modules = moduleRows
-      .filter((module) => module.courseId === course.id)
-      .map((module) => ({
-        ...module,
-        lessons: lessonRows
-          .filter((lesson) => lesson.moduleId === module.id)
-          .map((lesson) => ({
-            ...lesson,
-            accessible: enrolled || lesson.preview,
-            completed: completedLessonIds.has(lesson.id),
-          })),
-      }));
+    const modules = (byCourse.get(course.id) ?? []).map((module) => ({
+      ...module,
+      lessons: (byModule.get(module.id) ?? []).map((lesson) => ({
+        ...lesson,
+        accessible: enrolled || lesson.preview,
+        completed: completedLessonIds.has(lesson.id),
+      })),
+    }));
     const allLessons = modules.flatMap((module) => module.lessons);
     const completedCount = allLessons.filter(
       (lesson) => lesson.completed,
@@ -215,23 +256,22 @@ export async function getStudentCourse(student: CurrentStudent, slug: string) {
 }
 
 export async function getStudentAnnouncements(student: CurrentStudent) {
-  const db = getDb(),
-    enrollmentRows = await db
-      .select({ courseId: enrollments.courseId })
-      .from(enrollments)
-      .where(
-        and(
-          eq(enrollments.studentId, student.id),
-          inArray(enrollments.status, ["active", "completed"]),
+  const db = getDb();
+  const audience = or(
+    isNull(announcements.courseId),
+    inArray(
+      announcements.courseId,
+      db
+        .select({ id: enrollments.courseId })
+        .from(enrollments)
+        .where(
+          and(
+            eq(enrollments.studentId, student.id),
+            inArray(enrollments.status, ["active", "completed"]),
+          ),
         ),
-      ),
-    courseIds = enrollmentRows.map((row) => row.courseId);
-  const audience = courseIds.length
-    ? or(
-        isNull(announcements.courseId),
-        inArray(announcements.courseId, courseIds),
-      )
-    : isNull(announcements.courseId);
+    ),
+  );
   return db
     .select({
       id: announcements.id,

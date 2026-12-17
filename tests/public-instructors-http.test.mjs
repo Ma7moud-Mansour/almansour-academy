@@ -764,5 +764,59 @@ select id,jsonb_build_object('name',name,'headline','Lecturer','intro','Introduc
         }
       },
     );
+    await t.test(
+      "catalog pages, summaries and lesson access stay scoped",
+      async () => {
+        await db`insert into courses(title,slug,description,published,status)
+         select 'Bench '||n,'bench-'||n,'Lessons',true,'published'
+         from generate_series(1,27)n`;
+        const [target] = await db`select id from courses where slug='bench-1'`;
+        await db`insert into course_modules(course_id,title,published,sort_order)
+         select ${target.id},'Part '||n,n<>3,n from generate_series(1,3)n`;
+        await db`insert into lessons(module_id,title,slug,description,published,sort_order,duration_minutes)
+         select m.id,'Lesson '||n,'bench-'||m.sort_order||'-'||n,'test',n<>2,n,7
+         from course_modules m cross join generate_series(1,3)n where m.course_id=${target.id}`;
+        await db`insert into enrollments(student_id,course_id,status) values(1,${target.id},'active')`;
+        await db`insert into lesson_progress(student_id,lesson_id,completed) select 1,id,true from lessons where slug='bench-1-1'`;
+        const content = await (await get("/api/content")).json();
+        const card = content.courses.find((c) => c.slug === "bench-1");
+        assert.equal(card.lessonCount, 4);
+        assert.equal(card.totalDurationMinutes, 28);
+        assert.ok(content.courses.some((c) => c.slug === "bench-27"));
+        await db`update courses set description='تطبيقات عمليّة ABC' where slug='bench-27'`;
+        const matched = await html("/courses?q="+encodeURIComponent("عمليّة abc"));
+        assert.equal((matched.match(/class="course-card"/g) ?? []).length,1);
+        assert.match(matched,/href="\/courses\/bench-27"/);
+        const page1 = await html("/courses?q=Bench");
+        const page2 = await html("/courses?q=Bench&page=2");
+        assert.equal((page1.match(/class="course-card"/g) ?? []).length, 24);
+        assert.equal((page2.match(/class="course-card"/g) ?? []).length, 3);
+        assert.match(page2, /href="\/courses\/bench-27"/);
+        const dashboard = await (
+          await get("/dashboard", { headers: { cookie: student } })
+        ).text();
+        assert.match(dashboard, /href="\/learn\/bench-1\/lessons\/bench-1-3"/);
+        assert.match(dashboard, /aria-valuenow="25"/);
+        assert.doesNotMatch(dashboard, /href="\/learn\/bench-2"/);
+        const picker = "/api/admin/courses?courseId=" + target.id;
+        assert.equal(
+          (await get(picker, { headers: { cookie: student } })).status,
+          401,
+        );
+        const curriculum = await (
+          await get(picker, { headers: { cookie: owner } })
+        ).json();
+        assert.equal(curriculum.courses.length, 1);
+        assert.equal(curriculum.lessons.length, 9);
+        assert.equal(
+          (
+            await get("/api/admin/courses?courseId=invalid", {
+              headers: { cookie: owner },
+            })
+          ).status,
+          400,
+        );
+      },
+    );
   },
 );

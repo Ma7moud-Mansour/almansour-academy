@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AccessibleModal from "./accessible-modal";
 import ConfirmDialog from "../confirm-dialog";
 
@@ -29,26 +29,36 @@ export default function AssessmentAdminPanel({ kind }: { kind:Kind }) {
   const [loaded,setLoaded]=useState(false),[loading,setLoading]=useState(true),[loadError,setLoadError]=useState("");
   const [editing,setEditing]=useState<Editing|null>(null),[pendingDelete,setPendingDelete]=useState<{target:"assessment"|"question";id:number}|null>(null),[message,setMessage]=useState("");
 
+  const activeLoad=useRef<AbortController|null>(null);
   const load=useCallback(async()=>{
+    activeLoad.current?.abort();
+    const controller=new AbortController();
+    activeLoad.current=controller;
+    const signal=AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
     setLoading(true);
     setLoadError("");
     try{
-      const [contentResponse,assessmentResponse]=await Promise.all([fetch("/api/admin/courses",{cache:"no-store"}),fetch(endpoint,{cache:"no-store"})]);
+      const [contentResponse,assessmentResponse]=await Promise.all([
+        fetch("/api/admin/courses?targets="+kind,{cache:"no-store",signal}),
+        fetch(endpoint,{cache:"no-store",signal}),
+      ]);
       const content=await contentResponse.json() as {courses?:Course[];modules?:Module[];lessons?:Lesson[];error?:string};
       const data=await assessmentResponse.json() as {assignments?:Assessment[];quizzes?:Assessment[];questions?:Question[];options?:Option[];error?:string};
+      if(controller.signal.aborted)return;
       if(!contentResponse.ok||!assessmentResponse.ok)throw new Error(content.error||data.error||`تعذر تحميل ${plural}`);
       setCourses(content.courses??[]);setModules(content.modules??[]);setLessons(content.lessons??[]);
       setAssessments(kind==="assignment"?data.assignments??[]:data.quizzes??[]);setQuestions(data.questions??[]);setOptions(data.options??[]);
       setLoaded(true);
     }catch(error){
-      setLoadError(error instanceof Error?error.message:`تعذر تحميل ${plural}. راجع الاتصال وأعد المحاولة.`);
+      if(!controller.signal.aborted)setLoadError(error instanceof Error && error.name!=="TimeoutError"?error.message:`تعذر تحميل ${plural}. راجع الاتصال وأعد المحاولة.`);
     }finally{
-      setLoading(false);
+      if(!controller.signal.aborted)setLoading(false);
     }
   },[endpoint,kind,plural]);
 
   useEffect(()=>{ // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
+    return ()=>activeLoad.current?.abort();
   },[load]);
   const ready=loaded&&!loading&&!loadError;
 
@@ -99,7 +109,7 @@ export default function AssessmentAdminPanel({ kind }: { kind:Kind }) {
       </div>)}
     </article>)}</div>
     {ready&&!courses.length&&<div className="student-empty"><h3>أضف كورسًا أولًا قبل إنشاء {plural}</h3></div>}
-    {editing?.resource==="assessment"&&<AssessmentModal kind={kind} editing={editing} courses={courses} modules={modules} lessons={lessons} close={()=>setEditing(null)} save={save}/>}
+    {editing?.resource==="assessment"&&<AssessmentModal kind={kind} editing={editing} courses={courses} close={()=>setEditing(null)} save={save}/>}
     {editing?.resource==="question"&&<QuestionModal editing={editing} currentOptions={options.filter(option=>option.questionId===editing.item?.id)} close={()=>setEditing(null)} save={save}/>}
     <ConfirmDialog
       open={Boolean(pendingDelete)}
@@ -113,17 +123,39 @@ export default function AssessmentAdminPanel({ kind }: { kind:Kind }) {
   </section>;
 }
 
-function AssessmentModal({kind,editing,courses,modules,lessons,close,save}:{kind:Kind;editing:Extract<Editing,{resource:"assessment"}>;courses:Course[];modules:Module[];lessons:Lesson[];close:()=>void;save:(event:FormEvent<HTMLFormElement>)=>void}){
+function AssessmentModal({kind,editing,courses,close,save}:{kind:Kind;editing:Extract<Editing,{resource:"assessment"}>;courses:Course[];close:()=>void;save:(event:FormEvent<HTMLFormElement>)=>void}){
   const item=editing.item;
   const [courseId,setCourseId]=useState(item?.courseId??editing.courseId),[moduleId,setModuleId]=useState(item?.moduleId??0);
-  const filteredModules=useMemo(()=>modules.filter(module=>module.courseId===courseId),[modules,courseId]);
-  const filteredLessons=useMemo(()=>lessons.filter(lesson=>lesson.moduleId===moduleId),[lessons,moduleId]);
+  const [attempt,retry]=useState(0);
+  const [curriculum,setCurriculum]=useState<{course:number;attempt:number;modules:Module[];lessons:Lesson[];failed?:boolean}>();
+  useEffect(()=>{
+    const controller=new AbortController();
+    async function load(){
+      try {
+        const r=await fetch("/api/admin/courses?courseId="+courseId,{cache:"no-store",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});
+        if(!r.ok)throw Error();
+        const data=await r.json();
+        if(!data.courses?.length||!Array.isArray(data.modules)||!Array.isArray(data.lessons))throw Error();
+        if(!controller.signal.aborted)setCurriculum({course:courseId,attempt,modules:data.modules,lessons:data.lessons});
+      }catch{
+        if(!controller.signal.aborted)setCurriculum({course:courseId,attempt,modules:[],lessons:[],failed:true});
+      }
+    }
+    void load();
+    return ()=>controller.abort();
+  },[courseId,attempt]);
+  const current=curriculum?.course===courseId && curriculum.attempt===attempt ? curriculum : null;
+  const filteredModules=current?.modules??[];
+  const filteredLessons=useMemo(()=>current?.lessons.filter(lesson=>lesson.moduleId===moduleId)??[],[current,moduleId]);
   const label=kind==="assignment"?"الواجب":"الاختبار";
-  return <AccessibleModal onClose={close} labelledBy="assessment-editor-title"><form className="content-builder-form" onSubmit={save}>
+  return <AccessibleModal onClose={close} labelledBy="assessment-editor-title"><form className="content-builder-form" onSubmit={event=>{if(current&&!current.failed)save(event);else event.preventDefault();}}>
     <div className="modal-head"><h2 id="assessment-editor-title">{item?"تعديل":"إضافة"} {label}</h2><button type="button" onClick={close} aria-label="إغلاق نافذة التقييم">×</button></div>
-    <label>الكورس<select name="courseId" value={courseId} onChange={event=>{setCourseId(Number(event.target.value));setModuleId(0);}} required>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+    <label>الكورس<select name="courseId" value={courseId} onChange={event=>{setCourseId(Number(event.target.value));setModuleId(0);setCurriculum(undefined);}} required>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+    {!current ? <p role="status">جارٍ تحميل محتوى الكورس…</p> : current.failed ?
+      <p role="alert">تعذر تحميل محتوى الكورس. <button type="button" onClick={()=>retry(n=>n+1)}>إعادة المحاولة</button></p> : <>
     <label>الوحدة (اختياري)<select name="moduleId" value={moduleId} onChange={event=>setModuleId(Number(event.target.value))}><option value="">الكورس بالكامل</option>{filteredModules.map(module=><option key={module.id} value={module.id}>{module.title}</option>)}</select></label>
-    <label>المحاضرة (اختياري)<select name="lessonId" defaultValue={item?.lessonId??""} disabled={!moduleId}><option value="">بدون محاضرة محددة</option>{filteredLessons.map(lesson=><option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}</select></label>
+    <label>المحاضرة (اختياري)<select name="lessonId" key={moduleId} defaultValue={item?.moduleId===moduleId?item.lessonId??"":""} disabled={!moduleId}><option value="">بدون محاضرة محددة</option>{filteredLessons.map(lesson=><option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}</select></label>
+    </>}
     <label>اسم {label}<input name="title" defaultValue={item?.title??""} required/></label>
     <label>الحالة<select name="status" defaultValue={item?.status??"draft"}><option value="draft">مسودة</option><option value="published">منشور</option><option value="closed">مغلق</option></select></label>
     <label className="wide-field">الوصف<textarea name="description" defaultValue={item?.description??""} required/></label>
@@ -135,7 +167,7 @@ function AssessmentModal({kind,editing,courses,modules,lessons,close,save}:{kind
     <label>متاح من (بتوقيت جهازك)<input name="availableFrom" type="datetime-local" defaultValue={localDate(item?.availableFrom)}/></label>
     <label>متاح حتى (بتوقيت جهازك)<input name="availableUntil" type="datetime-local" defaultValue={localDate(item?.availableUntil)}/></label>
     {kind==="quiz"&&<><label className="publish-check"><input name="shuffleQuestions" type="checkbox" defaultChecked={item?.shuffleQuestions??false}/> ترتيب الأسئلة عشوائي</label><label className="publish-check"><input name="showAnswersAfterSubmit" type="checkbox" defaultChecked={item?.showAnswersAfterSubmit??true}/> إظهار الإجابات بعد التسليم</label></>}
-    <button className="save-button" type="submit">حفظ {label}</button>
+    <button className="save-button" disabled={!current||current.failed} type="submit">حفظ {label}</button>
   </form></AccessibleModal>;
 }
 

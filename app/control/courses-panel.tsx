@@ -86,15 +86,23 @@ export default function CoursesPanel({ role }: { role: string }) {
       id: number;
     } | null>(null),
     [message, setMessage] = useState("");
-  const version = useRef(0);
+  const active = useRef<AbortController | null>(null);
   const load = useCallback(async () => {
-    const request = ++version.current;
+    active.current?.abort();
+    const controller = new AbortController();
+    active.current = controller;
     setLoading(true);
     setLoadError("");
     try {
       const response = await fetch(
         "/api/admin/courses?editor=legacy&page=" + page,
-        { cache: "no-store" },
+        {
+          cache: "no-store",
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(15000),
+          ]),
+        },
       );
       const data = (await response.json()) as {
         hasMore: boolean;
@@ -106,7 +114,7 @@ export default function CoursesPanel({ role }: { role: string }) {
         error?: string;
       };
       if (!response.ok) throw new Error(data.error || "تعذر تحميل الكورسات");
-      if (request !== version.current) return;
+      if (controller.signal.aborted) return;
       setMore(data.hasMore);
       setCategories(data.categories ?? []);
       setCourses(data.courses ?? []);
@@ -115,20 +123,25 @@ export default function CoursesPanel({ role }: { role: string }) {
       setInstructors(data.instructors ?? []);
       setLoaded(true);
     } catch (error) {
-      if (request === version.current) {
+      if (!controller.signal.aborted) {
         setLoadError(
-          error instanceof Error
-            ? error.message
-            : "تعذر تحميل الكورسات. راجع الاتصال وأعد المحاولة.",
+          error instanceof Error && error.name === "TimeoutError"
+            ? "انتهت مهلة تحميل الكورسات. حاول مرة أخرى."
+            : error instanceof Error
+              ? error.message
+              : "تعذر تحميل الكورسات. راجع الاتصال وأعد المحاولة.",
         );
       }
     } finally {
-      if (request === version.current) setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [page]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
+    return () => {
+      active.current?.abort();
+    };
   }, [load]);
   const ready = loaded && !loading && !loadError;
 

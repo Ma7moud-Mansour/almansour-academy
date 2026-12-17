@@ -18,4 +18,18 @@ function consume(key:string,limit:number,windowMs:number){
   current.count+=1;return null;
 }
 export function clientIp(request:Request){if(process.env.TRUST_PROXY?.toLowerCase()!=="true")return"untrusted-proxy";return request.headers.get("cf-connecting-ip")?.trim()||request.headers.get("x-real-ip")?.trim()||request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";}
-function cleanup(now:number){if(buckets.size<2000)return;for(const [key,bucket] of buckets)if(bucket.resetAt<=now)buckets.delete(key);}
+// Amortize expiration sweeps. Never evict an active limit to make space.
+let sweep: ReturnType<typeof buckets.entries> | undefined;
+function cleanup(now:number) {
+  if (buckets.size < 2000) return;
+  sweep ??= buckets.entries();
+  for (let i=0; i<32; i++) {
+    const entry = sweep.next();
+    if (entry.done) {
+      sweep = undefined;
+      break;
+    }
+    const [key,bucket] = entry.value;
+    if (bucket.resetAt <= now) buckets.delete(key);
+  }
+}

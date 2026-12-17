@@ -17,10 +17,10 @@ type Student = {
   createdAt: string;
 };
 
-async function fetchPage(page: number, query: string) {
+async function fetchPage(page: number, query: string, signal: AbortSignal) {
   const response = await fetch(
     `/api/admin/students?page=${page}&q=${encodeURIComponent(query)}`,
-    { cache: "no-store" },
+    { cache: "no-store", signal },
   );
   const data = (await response.json()) as {
     students: Student[];
@@ -42,16 +42,25 @@ export default function StudentsPanel() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1),
     [more, setMore] = useState(false);
+  const active = useRef<AbortController | null>(null);
   const seq = useRef(0);
   const invalidate = useCallback(() => {
+    active.current?.abort();
     seq.current++;
   }, []);
   const load = useCallback(async () => {
     const id = ++seq.current;
+    active.current?.abort();
+    const controller = new AbortController();
+    active.current = controller;
     setLoading(true);
     setLoadError("");
     try {
-      const data = await fetchPage(page, query);
+      const data = await fetchPage(
+        page,
+        query,
+        AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+      );
       if (id === seq.current) {
         setStudents(data.students);
         setMore(data.hasMore);
@@ -60,9 +69,11 @@ export default function StudentsPanel() {
     } catch (error) {
       if (id === seq.current) {
         setLoadError(
-          error instanceof Error
-            ? error.message
-            : "تعذر تحميل الطلاب. راجع الاتصال وأعد المحاولة.",
+          error instanceof Error && error.name === "TimeoutError"
+            ? "انتهت مهلة تحميل الطلاب. حاول مرة أخرى."
+            : error instanceof Error
+              ? error.message
+              : "تعذر تحميل الطلاب. راجع الاتصال وأعد المحاولة.",
         );
       }
     } finally {
@@ -119,7 +130,7 @@ export default function StudentsPanel() {
     const all: Student[] = [];
     try {
       for (let n = 1; ; n++) {
-        const result = await fetchPage(n, query);
+        const result = await fetchPage(n, query, AbortSignal.timeout(15000));
         all.push(...result.students);
         if (!result.hasMore) break;
       }

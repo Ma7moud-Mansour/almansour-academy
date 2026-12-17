@@ -38,7 +38,7 @@ body {
   margin: 0;
   background: var(--cream);
   color: var(--navy);
-  font-family: "Tajawal", Arial, sans-serif;
+  font-family: var(--tajawal-ar), var(--tajawal-latin), Arial, sans-serif;
   font-size: 16px;
   line-height: 1.6;
 }
@@ -744,8 +744,13 @@ svg {
 
 .course-thumb {
   background-color: var(--navy);
-  background-position: center;
-  background-size: cover;
+}
+
+.course-thumb > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .discount-badge {
@@ -3034,6 +3039,11 @@ footer {
   margin-bottom: 28px;
 }
 
+.catalog-pages {
+  margin-top: 2rem;
+  align-items: center;
+  justify-content: center;
+}
 .catalog-filters a {
   border: 1px solid #d5dfe9;
   border-radius: 30px;

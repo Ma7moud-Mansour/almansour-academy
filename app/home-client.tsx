@@ -89,7 +89,6 @@ export default function HomeClient({
   testimonials,
   student,
 }: Props) {
-  const [faq, setFaq] = useState(0);
   const faqs = faqRows.length
     ? faqRows.map((item) => [item.question, item.answer] as [string, string])
     : fallbackFaqs;
@@ -171,11 +170,15 @@ export default function HomeClient({
               <pre>
                 <span>01</span> <b>def</b> <em>start_journey</em>():
                 {`\n`}
-                <span>02</span>{"   "}dream = <q>&quot;مبرمج&quot;</q>
+                <span>02</span>
+                {"   "}dream = <q>&quot;مبرمج&quot;</q>
                 {`\n`}
-                <span>03</span>{"   "}effort = <q>&quot;كل يوم&quot;</q>
+                <span>03</span>
+                {"   "}effort = <q>&quot;كل يوم&quot;</q>
                 {`\n`}
-                <span>04</span>{"   "}<b>return</b> dream + effort
+                <span>04</span>
+                {"   "}
+                <b>return</b> dream + effort
                 {`\n\n`}
                 <span>06</span> start_journey()
                 <i className="cursor" />
@@ -258,10 +261,14 @@ export default function HomeClient({
                       className="course-thumb"
                       role="img"
                       aria-label={`غلاف كورس ${course.title}`}
-                      style={{
-                        backgroundImage: `url(${JSON.stringify(course.thumbnailUrl)})`,
-                      }}
                     >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={course.thumbnailUrl}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                      />
                       {discountPercent > 0 && (
                         <span className="discount-badge">
                           خصم {discountPercent}%
@@ -458,24 +465,7 @@ export default function HomeClient({
               المناسبة ليك.
             </p>
           </div>
-          <div className="accordion">
-            {faqs.map((x, i) => (
-              <div
-                className={`faq-item ${faq === i ? "active" : ""}`}
-                key={x[0]}
-              >
-                <button
-                  type="button"
-                  onClick={() => setFaq(faq === i ? -1 : i)}
-                  aria-expanded={faq === i}
-                >
-                  <b>{x[0]}</b>
-                  <span aria-hidden="true">{faq === i ? "−" : "+"}</span>
-                </button>
-                {faq === i && <p>{x[1]}</p>}
-              </div>
-            ))}
-          </div>
+          <HomeFAQ faqs={faqs} />
         </div>
       </section>
 
@@ -516,4 +506,29 @@ function formatDuration(minutes: number) {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return hours ? `${hours} س${rest ? ` و${rest} د` : ""}` : `${rest} دقيقة`;
+}
+
+// FAQ interactions should not re-render course cards, navigation or testimonials.
+function HomeFAQ({faqs}:{faqs:[string,string][]}){
+  const [faq, setFaq] = useState(0);
+  return (
+          <div className="accordion">
+            {faqs.map((x, i) => (
+              <div
+                className={`faq-item ${faq === i ? "active" : ""}`}
+                key={x[0]}
+              >
+                <button
+                  type="button"
+                  onClick={() => setFaq(faq === i ? -1 : i)}
+                  aria-expanded={faq === i}
+                >
+                  <b>{x[0]}</b>
+                  <span aria-hidden="true">{faq === i ? "−" : "+"}</span>
+                </button>
+                {faq === i && <p>{x[1]}</p>}
+              </div>
+            ))}
+          </div>
+  );
 }

@@ -4,7 +4,7 @@
   flex-direction: column;
   background: var(--cream);
   color: var(--navy);
-  font-family: "Tajawal", Arial, sans-serif;
+  font-family: var(--tajawal-ar), var(--tajawal-latin), Arial, sans-serif;
   line-height: 1.65;
 }
 

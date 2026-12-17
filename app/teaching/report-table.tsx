@@ -83,6 +83,9 @@ export function ReportTable({
         <tbody>
           {rows.map((r, i) => (
             <ReportRow
+              cells={cols.map((k) => [title(k), render(k, r)])}
+              details={extra.map((k) => [title(k), render(k, r)])}
+              defer={tab === "people" || tab === "sales"}
               more={more}
               count={cols.length + 1}
               label={String(
@@ -109,26 +112,7 @@ export function ReportTable({
               ].join("-")}
             >
               <>{tab === "people" && buttons[i]}</>
-              <>
-                {cols.map((k) => (
-                  <td key={k} data-label={title(k)}>
-                    {render(k, r)}
-                  </td>
-                ))}
-              </>
-              <>
-                {extra.length > 0 && (
-                  <dl className="record-grid">
-                    {extra.map((k) => (
-                      <div key={k}>
-                        <dt>{title(k)}</dt>
-                        <dd>{render(k, r)}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-                {tab === "people" ? actions(r, true) : buttons[i]}
-              </>
+              <>{tab === "people" ? actions(r, true) : buttons[i]}</>
             </ReportRow>
           ))}
         </tbody>

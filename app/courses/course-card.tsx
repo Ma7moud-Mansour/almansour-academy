@@ -33,10 +33,15 @@ export default function CourseCard({
           aria-label={
             en ? `Cover for ${course.title}` : `غلاف كورس ${course.title}`
           }
-          style={{
-            backgroundImage: `url(${JSON.stringify(course.thumbnailUrl)})`,
-          }}
         >
+          {/* External covers keep their existing URLs and fixed crop. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={course.thumbnailUrl}
+            alt=""
+            loading={index < 3 ? "eager" : "lazy"}
+            decoding="async"
+          />
           {discountPercent > 0 && (
             <span className="discount-badge">
               {en ? `${discountPercent}% off` : `خصم ${discountPercent}%`}
@@ -59,6 +64,7 @@ export default function CourseCard({
       <Heading>{course.title}</Heading>
       {!onProfile && course.instructorSlug && (
         <Link
+          prefetch={false}
           className="course-author"
           href={`/instructors/${course.instructorSlug}`}
         >
@@ -82,7 +88,11 @@ export default function CourseCard({
         {price.discountActive && <s>{formatEgp(price.originalPrice)}</s>}
         <b>{formatEgp(price.finalPrice)}</b>
       </div>
-      <Link className="course-details-link" href={`/courses/${course.slug}`}>
+      <Link
+        prefetch={false}
+        className="course-details-link"
+        href={`/courses/${course.slug}`}
+      >
         {en ? "Course details" : "عرض تفاصيل الكورس"}{" "}
         <span aria-hidden="true">{en ? "→" : "←"}</span>
       </Link>

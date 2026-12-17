@@ -1,6 +1,10 @@
+import { timed, markRole } from "../performance";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getStudentAnnouncements, getStudentCatalog } from "../student-content";
+import {
+  getStudentAnnouncements,
+  getDashboardCourses,
+} from "../student-content";
 import StudentHeader from "../student-header";
 import { getStudent } from "../student-session";
 
@@ -9,11 +13,13 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   const student = await getStudent();
   if (!student) redirect("/signin");
-  const [catalog, announcements] = await Promise.all([
-    getStudentCatalog(student),
-    getStudentAnnouncements(student),
-  ]);
-  const enrolled = catalog.filter((course) => course.enrolled);
+  markRole("student");
+  const [enrolled, announcements] = await timed("student.dashboard", () =>
+    Promise.all([
+      getDashboardCourses(student),
+      getStudentAnnouncements(student),
+    ]),
+  );
   const recentAnnouncements = announcements.slice(0, 2);
   const olderAnnouncements = announcements.slice(2);
 
@@ -59,12 +65,9 @@ export default async function DashboardPage() {
 
       <section className="student-month-grid container">
         {enrolled.map((course) => {
-          const allLessons = course.modules.flatMap((m) => m.lessons);
-          const nextLesson = allLessons.find(
-            (l) => !l.completed && l.accessible,
-          );
+          const nextLesson = course.nextSlug;
           const resumeHref = nextLesson
-            ? `/learn/${course.slug}/lessons/${nextLesson.slug}`
+            ? `/learn/${course.slug}/lessons/${nextLesson}`
             : `/learn/${course.slug}`;
           return (
             <article className="student-month-card" key={course.id}>
@@ -89,7 +92,7 @@ export default async function DashboardPage() {
                 <span style={{ width: `${course.progressPercent}%` }} />
               </div>
               <div className="student-card-actions">
-                <Link href={resumeHref}>
+                <Link prefetch={false} href={resumeHref}>
                   {course.lessonCount > 0 &&
                   course.completedCount === course.lessonCount
                     ? "مراجعة الكورس"
@@ -99,7 +102,11 @@ export default async function DashboardPage() {
                         ? "أكمل من حيث توقفت"
                         : "ابدأ التعلم"}
                 </Link>
-                <Link href={`/learn/${course.slug}`} className="secondary-btn">
+                <Link
+                  prefetch={false}
+                  href={`/learn/${course.slug}`}
+                  className="secondary-btn"
+                >
                   محتوى الكورس
                 </Link>
               </div>

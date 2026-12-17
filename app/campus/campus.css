@@ -2,7 +2,7 @@
 .campus-admin {
   --orange-btn: #b45b00;
   --orange-btn-hover: #984d00;
-  font-family: "Tajawal", Arial, sans-serif;
+  font-family: var(--tajawal-ar), var(--tajawal-latin), Arial, sans-serif;
   color: var(--navy);
   line-height: 1.6;
 }

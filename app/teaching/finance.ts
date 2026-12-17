@@ -1,3 +1,4 @@
+import { timed } from "../performance.ts";
 import { createHash } from "node:crypto";
 import type { Tx } from "../campus/finance.ts";
 import { field, integer, money, requireValue } from "../campus/rules.ts";
@@ -106,20 +107,26 @@ export async function accounting(tx: Tx, admin: number, b: Body) {
         await tx`select 1 from teaching_closings where period=${period} and digest=${field(b.digest, 64)}`;
       if (same) return { period };
     }
-    const result = await calculate(tx, period);
+    const result = await timed(
+      action === "close" ? "teaching.close" : "teaching.preview",
+      () => calculate(tx, period),
+    );
     if (action === "preview") return result;
     requireValue(
       result.ready && result.digest === b.digest && b.reconciled === "yes",
       "Reconcile receipts, fees and expenses and review the latest preview",
     );
     await tx`insert into teaching_closings(period,digest,creator,overhead) values(${period},${result.digest},${admin},${result.overhead})`;
-    for (const line of result.lines) {
-      const record = {
+    // Keep one locked transaction and the original order, but bound round trips
+    // and parameters independently of the number of receipts in the month.
+    const batchSize = 200;
+    for (let i = 0; i < result.lines.length; i += batchSize) {
+      const records = result.lines.slice(i, i + batchSize).map((line) => ({
         ...line,
         period,
         allocations: tx.json(line.allocations),
-      };
-      await tx`insert into teaching_lines ${tx(record)}`;
+      }));
+      await tx`insert into teaching_lines ${tx(records)}`;
     }
     return { period };
   }

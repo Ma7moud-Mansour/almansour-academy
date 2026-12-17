@@ -1,3 +1,4 @@
+import { timed } from "../performance.ts";
 import type { Tx } from "../campus/finance.ts";
 import { integer, field, requireValue } from "../campus/rules.ts";
 import { profile, curriculum, type Actor } from "./service.ts";
@@ -10,10 +11,12 @@ import {
 } from "./report-options.ts";
 export async function report(tx: Tx, a: Actor, raw: Record<string, unknown>) {
   const tab = String(raw.tab || "overview");
-  const data = await query(tx, a, {
-    ...reportOptions(tab, !!a.admin, raw),
-    tab,
-  });
+  const data = await timed("teaching.report", () =>
+    query(tx, a, {
+      ...reportOptions(tab, !!a.admin, raw),
+      tab,
+    }),
+  );
   return { ...data, ...reportPage(data.rows) };
 }
 async function query(tx: Tx, a: Actor, q: Record<string, unknown>) {
@@ -44,9 +47,16 @@ async function query(tx: Tx, a: Actor, q: Record<string, unknown>) {
  ) select period,sum(due) due,sum(refunded) refunded,sum(due-refunded) net from movement where ${dates} group by period order by period desc ${limit}`,
     };
   if (tab === "overview") {
+    // Broad reports touch every receipt. Roll its fee adjustments up once.
+    // Scoped reports keep the existing indexed lookups for a small result set.
+    const broad = !teacher && !course && !period;
+    const fee = broad ? tx`f.total` : tx`r.fees`;
+    const feeJoin = broad
+      ? tx`left join (select receipt,sum(amount)::int total from teaching_fees group by receipt) f using(receipt)`
+      : tx``;
     const [sales] =
-      await tx`select count(*) orders,count(distinct student_id) students,sum(gross) gross,sum(discount) discount,sum(due) due,sum(refunded) refunded,sum(net) net,sum(fees) fees,count(*) filter(where fees is null) missing,sum(ambassador) ambassador,count(promo_code) uses
- from teaching_report where ${scope} and ${dates}`;
+      await tx`select count(*) orders,count(distinct student_id) students,sum(gross) gross,sum(discount) discount,sum(due) due,sum(refunded) refunded,sum(net) net,sum(${fee}) fees,count(*) filter(where ${fee} is null) missing,sum(ambassador) ambassador,count(promo_code) uses
+ from teaching_report r ${feeJoin} where ${scope} and ${dates}`;
     const [courses] =
       await tx`select count(*) filter(where selling) published,(select count(*) from teaching_requests join teaching_courses using(course) where ${scope} and status='pending') pending from teaching_courses where ${scope}`;
     const [wallet] =
@@ -57,10 +67,12 @@ async function query(tx: Tx, a: Actor, q: Record<string, unknown>) {
       admin && !teacher && !course
         ? await tx`select (select count(*) from teaching_profiles where status='active') active,(select sum(amount) from teaching_open_costs where approver is not null and not void and ${dates}) costs,sum(overhead) overhead from teaching_closings where ${dates}`
         : [];
+    // Line earnings are NOT NULL. Only receipts without any line need an estimate.
     let estimate: number | null = 0;
     for await (const batch of tx<
       Sale[]
-    >`select receipt,course,teacher,rate,shared,due,refunded,promo_discount discount,original_commission commission,fees,funding,referral from teaching_report where ${scope} and ${dates} and earnings is null`.cursor(
+    >`select receipt,course,teacher,rate,shared,due,refunded,promo_discount discount,original_commission commission,fees,funding,referral from teaching_report r where ${scope} and ${dates}
+      and not exists(select 1 from teaching_lines l where l.receipt=r.receipt)`.cursor(
       200,
     )) {
       try {
@@ -141,9 +153,15 @@ async function query(tx: Tx, a: Actor, q: Record<string, unknown>) {
   }
   if (tab === "promos")
     return {
-      rows: await tx`select p.code,p.course,m.teacher,p.enabled,case when not p.fixed then p.discount end rate_discount,case when p.fixed then p.discount end fixed_discount,p.minimum,p.personal,p.funding,p.cap,p.starts,p.ends,s.* from teaching_promos p join teaching_courses m using(course)
- left join lateral (select count(*) uses,sum(net) net,sum(discount) discount,sum(earnings) earnings from teaching_report where promo_code=p.code and ${dates})s on true
- where ${scope} and p.code ilike ${search} order by starts desc ${limit}`,
+      rows: await tx`with page as materialized (
+ select p.code,p.course,m.teacher,p.enabled,case when not p.fixed then p.discount end rate_discount,case when p.fixed then p.discount end fixed_discount,p.minimum,p.personal,p.funding,p.cap,p.starts,p.ends from teaching_promos p join teaching_courses m using(course)
+ where ${scope} and p.code ilike ${search} order by starts desc, p.code ${limit}
+ ), totals as (
+ select promo_code,count(*) uses,sum(net) net,sum(discount) discount,sum(earnings) earnings
+ from teaching_report r join (select code from page) p on p.code=r.promo_code where ${dates} group by promo_code
+ )
+ select page.*,coalesce(t.uses,0) uses,t.net,t.discount,t.earnings
+ from page left join totals t on t.promo_code=page.code order by page.starts desc,page.code`,
     };
   if (tab === "attribution")
     return {

@@ -184,7 +184,7 @@ export const campusRefunds = pgTable("campus_refunds", {
   reference: text("reference").notNull().unique(),
   amount: integer("amount").notNull(),
   createdAt: created(),
-});
+}, (t) => [index("campus_refund_order").on(t.orderId)]);
 export const campusWithdrawals = pgTable(
   "campus_withdrawals",
   {
@@ -222,7 +222,10 @@ export const campusLedger = pgTable(
     withdrawn: integer("withdrawn").notNull().default(0),
     createdAt: created(),
   },
-  (t) => [index("campus_ledger_owner").on(t.ambassadorId, t.id)],
+  (t) => [
+    index("campus_ledger_owner").on(t.ambassadorId, t.id),
+    index("campus_ledger_order").on(t.orderId).where(sql`${t.orderId} is not null`),
+  ],
 );
 export const campusNotices = pgTable(
   "campus_notices",

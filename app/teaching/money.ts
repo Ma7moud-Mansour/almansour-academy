@@ -1,3 +1,4 @@
+import { groupBy } from "../group-by.ts";
 import { integer, proportion, requireValue } from "../campus/rules.ts";
 export type Funding = "shared" | "teacher" | "platform";
 export function allocate(amount: number, weights: number[]) {
@@ -116,7 +117,7 @@ export function distribute(sales: Sale[], costs: Cost[]) {
       continue;
     }
     const groups = Array.from(
-      Map.groupBy(eligible, (row) => row.s.teacher),
+      groupBy(eligible, (row) => row.s.teacher),
     ).sort(([a], [b]) => a - b);
     const shares = allocate(
       c.amount,

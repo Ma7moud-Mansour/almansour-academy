@@ -255,6 +255,7 @@ export default function AdminShell({
                 const active = item === current;
                 return (
                   <Link
+                    prefetch={false}
                     key={item.href}
                     href={item.href}
                     className={active ? "active" : ""}

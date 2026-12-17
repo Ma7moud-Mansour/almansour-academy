@@ -2,6 +2,8 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import {
   admins,
+  assignments,
+  quizzes,
   courseCategories,
   courseModules,
   courses,
@@ -34,6 +36,23 @@ export async function GET(request: Request) {
   const owner =
     auth.role === "instructor" ? eq(courses.instructorId, auth.id) : undefined;
   if (!legacy) {
+    const target = params.get("targets");
+    const assessment =
+      target === "quiz"
+        ? quizzes
+        : target === "assignment"
+          ? assignments
+          : null;
+    const courseId = params.has("courseId")
+      ? Number(params.get("courseId"))
+      : null;
+    if (
+      courseId !== null &&
+      (!Number.isSafeInteger(courseId) ||
+        courseId <= 0 ||
+        courseId > 2147483647)
+    )
+      return Response.json({ error: "Invalid course" }, { status: 400 });
     const list = await db
       .select({
         id: courses.id,
@@ -41,7 +60,9 @@ export async function GET(request: Request) {
         published: courses.published,
       })
       .from(courses)
-      .where(owner)
+      .where(
+        and(owner, courseId === null ? undefined : eq(courses.id, courseId)),
+      )
       .orderBy(asc(courses.sortOrder), asc(courses.id));
     if (params.has("titles")) return Response.json({ courses: list });
     const modules = await db
@@ -52,9 +73,17 @@ export async function GET(request: Request) {
       })
       .from(courseModules)
       .where(
-        inArray(
-          courseModules.courseId,
-          list.map((c) => c.id),
+        and(
+          inArray(
+            courseModules.courseId,
+            list.map((c) => c.id),
+          ),
+          assessment
+            ? inArray(
+                courseModules.id,
+                db.select({ id: assessment.moduleId }).from(assessment),
+              )
+            : undefined,
         ),
       )
       .orderBy(asc(courseModules.sortOrder));
@@ -66,9 +95,17 @@ export async function GET(request: Request) {
       })
       .from(lessons)
       .where(
-        inArray(
-          lessons.moduleId,
-          modules.map((m) => m.id),
+        and(
+          inArray(
+            lessons.moduleId,
+            modules.map((m) => m.id),
+          ),
+          assessment
+            ? inArray(
+                lessons.id,
+                db.select({ id: assessment.lessonId }).from(assessment),
+              )
+            : undefined,
         ),
       )
       .orderBy(asc(lessons.sortOrder));

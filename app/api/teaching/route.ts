@@ -1,3 +1,4 @@
+import { timed, markRole, transaction } from "@/app/performance";
 import { getClient } from "@/db";
 import { getAdmin } from "@/app/admin-auth";
 import { currentInstructor } from "@/app/teaching/session";
@@ -11,7 +12,10 @@ import { field } from "@/app/campus/rules";
 import { absoluteUrl } from "@/app/seo";
 import { sendInstructorInvitation } from "@/app/verification-email";
 const headers = { "Cache-Control": "private, no-store" };
-export async function POST(request: Request) {
+export function POST(request: Request) {
+  return timed("teaching.api", () => handle(request));
+}
+async function handle(request: Request) {
   try {
     const b = await readBody(request);
     // Invitation acceptance is completed only by the verified onboarding transaction.
@@ -35,6 +39,7 @@ export async function POST(request: Request) {
         actor = { student: s.id };
       }
     }
+    markRole(actor.admin ? "admin" : actor.instructor ? "instructor" : "student");
     const limit = enforceRateLimit(
       request,
       "teaching",
@@ -77,7 +82,8 @@ export async function POST(request: Request) {
       );
       if (limited) return limited;
     }
-    return await getClient().begin(async (tx) => {
+    return await transaction((acquired) => getClient().begin(async (tx) => {
+      acquired();
       if (typeof b.action === "string" && b.action.startsWith("public."))
         return Response.json(await publicAction(tx, actor, b), { headers });
       if (b.action === "report" || b.action === "export") {
@@ -99,7 +105,7 @@ export async function POST(request: Request) {
         return Response.json(data, { headers });
       }
       return Response.json(await run(tx, actor, b), { headers });
-    });
+    }));
   } catch (error) {
     return failure(error);
   }

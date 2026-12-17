@@ -28,6 +28,12 @@ function pool(key: keyof Pools) {
 // Drizzle installs different JSON and timestamp codecs on its driver instance.
 export const getClient = () => pool("campusClient");
 
-export function getDb() {
+function createDatabase() {
   return drizzle(pool("postgresClient"), { schema });
+}
+
+// Keep the schema/codec mapping with the pool. Results and transactions stay request-local.
+let database: ReturnType<typeof createDatabase> | undefined;
+export function getDb() {
+  return database ??= createDatabase();
 }

@@ -198,7 +198,7 @@ export function PersonCard({
         <Skills person={p} compact />
         <Stats person={p} en={en} />
 
-        <Link className={s.cta} id={"person-" + p.slug} href={target}>
+        <Link prefetch={false} className={s.cta} id={"person-" + p.slug} href={target}>
           <span>
             {en ? "View Profile" : "عرض الملف الشخصي"}
             <span className="sr-only"> {p.name}</span>
